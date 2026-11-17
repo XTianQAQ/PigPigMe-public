@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "name": "猪猪",
+  "actions": [
+    {
+      "id": "mouse-idle",
+      "name": "陪你发呆",
+      "file": "sleep.png",
+      "animate": false,
+      "durationMs": 8000,
+      "priority": 15
+    },
+    {
+      "id": "idle",
+      "name": "发呆",
+      "file": "idle.png",
+      "animate": false,
+      "motion": "breathe"
+    },
+    {
+      "id": "walk",
+      "name": "散步",
+      "file": "walk.gif",
+      "motion": "walk",
+      "faceDirection": true,
+      "weight": 6,
+      "durationMs": 6500,
+      "priority": 10
+    },
+    {
+      "id": "sleep",
+      "name": "睡觉",
+      "file": "sleep.png",
+      "animate": false,
+      "motion": "sleep",
+      "weight": 2,
+      "durationMs": 24000,
+      "priority": 10
+    },
+    {
+      "id": "read",
+      "name": "看书",
+      "file": "read.png",
+      "animate": false,
+      "card": false,
+      "weight": 2,
+      "durationMs": 18000,
+      "priority": 10
+    },
+    {
+      "id": "drag",
+      "name": "被你提起来",
+      "file": "idle.png",
+      "animate": false,
+      "motion": "drag",
+      "caption": "哼唧！放我下来！",
+      "priority": 100
+    },
+    {
+      "id": "happy",
+      "name": "贴贴",
+      "file": "happy.gif",
+      "motion": "bounce",
+      "caption": "贴贴！",
+      "durationMs": 3200,
+      "priority": 40
+    },
+    {
+      "id": "spin",
+      "name": "转圈圈",
+      "file": "spin.gif",
+      "caption": "猪猪转起来了！",
+      "durationMs": 2600,
+      "priority": 40
+    },
+    {
+      "id": "grumpy",
+      "name": "闹小脾气",
+      "file": "grumpy.gif",
+      "motion": "shake",
+      "caption": "不许再戳啦，哼！",
+      "durationMs": 3500,
+      "priority": 45
+    },
+    {
+      "id": "ac",
+      "name": "给你点赞",
+      "file": "ac.png",
+      "animate": false,
+      "card": false,
+      "caption": "AC！猪猪给你点赞！",
+      "durationMs": 5000,
+      "priority": 65
+    },
+    {
+      "id": "wa",
+      "name": "思考",
+      "file": "idle.png",
+      "animate": false,
+      "motion": "think",
+      "caption": "WA？再检查一下边界？",
+      "durationMs": 4500,
+      "priority": 60
+    },
+    {
+      "id": "tle",
+      "name": "着急",
+      "file": "tle.gif",
+      "motion": "shake",
+      "caption": "TLE！急急急！",
+      "durationMs": 4500,
+      "priority": 60
+    },
+    {
+      "id": "re",
+      "name": "晕倒",
+      "file": "idle.png",
+      "animate": false,
+      "motion": "flip",
+      "caption": "RE……猪猪也晕了。",
+      "durationMs": 4500,
+      "priority": 60
+    },
+    {
+      "id": "translate-thinking",
+      "name": "翻译",
+      "file": "idle.png",
+      "animate": false,
+      "motion": "think",
+      "caption": "猪猪正在翻译……",
+      "durationMs": 120000,
+      "priority": 55
+    },
+    {
+      "id": "translate-done",
+      "name": "翻译完成",
+      "file": "idle.png",
+      "animate": false,
+      "motion": "bounce",
+      "caption": "翻译好啦！",
+      "durationMs": 2400,
+      "priority": 55
+    },
+    {
+      "id": "translate-error",
+      "name": "遇到问题",
+      "file": "grumpy.gif",
+      "motion": "shake",
+      "caption": "翻译遇到问题啦，看看提示。",
+      "durationMs": 3200,
+      "priority": 55
+    }
+  ]
+}

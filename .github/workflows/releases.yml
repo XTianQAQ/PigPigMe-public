@@ -1,0 +1,131 @@
+name: Build clean downloads
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'New release tag, for example v0.2.0-preview.1'
+        required: true
+        default: 'v0.2.0-preview.1'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate version
+        id: version
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os, re
+          tag = os.environ["RELEASE_TAG"]
+          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", tag):
+              raise SystemExit("Invalid release tag")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("tag=" + tag + "\nversion=" + tag[1:].split("-")[0] + "\n")
+          PY
+      - name: Test safety checks
+        run: python -m unittest discover -s tests -p 'release*test.py' -v
+      - name: Audit tracked source and all reachable Git history
+        run: python tools/release-safety.py --root . --tracked --history
+  build:
+    needs: audit
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: win-x64
+            runner: windows-latest
+          - runtime: osx-arm64
+            runner: macos-15
+          - runtime: osx-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test core, data migration and desktop code
+        shell: pwsh
+        run: |
+          dotnet run --project tests/PigPigMe.Checks -c Release
+          ./check-desktop.ps1
+          if ('${{ matrix.runtime }}' -eq 'win-x64') { ./check.ps1 }
+      - name: Build clean package
+        shell: pwsh
+        run: |
+          if ('${{ matrix.runtime }}' -eq 'win-x64') {
+            ./build-windows-release.ps1 -Runtime win-x64 -Version '${{ needs.audit.outputs.version }}' -OutputDirectory dist/release
+          } else {
+            ./build-macos.ps1 -Runtime '${{ matrix.runtime }}' -Version '${{ needs.audit.outputs.version }}' -OutputDirectory dist/release
+          }
+      - name: Inspect archive again
+        shell: pwsh
+        run: |
+          python tools/release-safety.py --root . --archive "dist/release/PigPigMe-${{ matrix.runtime }}.zip"
+          if ($LASTEXITCODE -ne 0) { throw 'Package safety check failed' }
+      - name: Start packaged app with isolated data
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          if ('${{ matrix.runtime }}' -eq 'win-x64') {
+            Copy-Item dist/release/PigPigMe "$env:RUNNER_TEMP/PigPigMe-smoke" -Recurse
+            $process = Start-Process "$env:RUNNER_TEMP/PigPigMe-smoke/PigPigMe.exe" -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
+            if (!$process.WaitForExit(120000)) { $process.Kill(); throw 'Startup test timed out' }
+            if ($process.ExitCode -ne 0) { throw 'Startup test failed' }
+            if (!(Test-Path "$env:RUNNER_TEMP/PigPigMe-smoke/user-data/smoke-test.json")) { throw 'Startup report missing' }
+          } else {
+            & "dist/release/PigPigMe.app/Contents/MacOS/PigPigMe.Desktop" --smoke-test --data-directory "$env:RUNNER_TEMP/PigPigMe-smoke" --render-preview "$env:RUNNER_TEMP/mac-preview.png"
+            if ($LASTEXITCODE -ne 0 -or !(Test-Path "$env:RUNNER_TEMP/mac-preview.png")) { throw 'Mac startup/render check failed' }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.runtime }}
+          path: dist/release/PigPigMe-${{ matrix.runtime }}.zip
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: [audit, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ needs.audit.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: verified-artifacts
+      - name: Prepare and verify explicit release assets
+        run: python tools/prepare-release.py --artifacts verified-artifacts --output release-files
+      - name: Publish only clean packages
+        shell: bash
+        run: |
+          flags=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" "${flags[@]}" --title "PigPigMe $RELEASE_TAG" --notes-file docs/release-notes.md release-files/PigPigMe-win-x64.zip release-files/PigPigMe-osx-arm64.zip release-files/PigPigMe-osx-x64.zip release-files/SHA256SUMS.txt

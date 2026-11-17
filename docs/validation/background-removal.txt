@@ -1,0 +1,5 @@
+1: 850x638, transparent=248416, foreground RGB differences=0
+2: 180x161, transparent=11782, foreground RGB differences=0
+12: 958x960, transparent=184505, foreground RGB differences=0
+14: 546x528, transparent=170166, foreground RGB differences=0
+05: 44x44, frames=19, timing preserved, transparent=16390, foreground RGB differences=0

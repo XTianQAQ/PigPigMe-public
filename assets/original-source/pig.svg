@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<title>PigPigMe original default pig</title>
+<desc>Original geometric pink pig with mint scarf. MIT License. Copyright 2026 PigPigMe contributors.</desc>
+<g stroke="#593746" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<path d="M204 171c37-31 38 23 15 8 0-11 13-12 15-4" fill="none"/>
+<ellipse cx="82" cy="218" rx="18" ry="18" fill="#E98DAA"/>
+<ellipse cx="175" cy="218" rx="18" ry="18" fill="#E98DAA"/>
+<path d="M75 91 65 46 111 65zM158 66 196 44 185 92z" fill="#F5B6C7"/>
+<path d="M78 76 73 58 96 69zM172 70 186 57 182 79z" fill="#E98DAA" stroke="none"/>
+<ellipse cx="128" cy="145" rx="86" ry="79" fill="#F5B6C7"/>
+<ellipse cx="55" cy="173" rx="14" ry="16" fill="#F5B6C7"/>
+<ellipse cx="207" cy="173" rx="14" ry="16" fill="#F5B6C7"/>
+<ellipse cx="86" cy="127" rx="4" ry="6" fill="#593746" stroke="none"/>
+<ellipse cx="168" cy="127" rx="4" ry="6" fill="#593746" stroke="none"/>
+<ellipse cx="78" cy="146" rx="10" ry="5" fill="#E98DAA" stroke="none"/>
+<ellipse cx="177" cy="146" rx="10" ry="5" fill="#E98DAA" stroke="none"/>
+<ellipse cx="128" cy="154" rx="23" ry="17" fill="#FFD5DF"/>
+<ellipse cx="119" cy="153" rx="3" ry="4" fill="#A85D77" stroke="none"/>
+<ellipse cx="138" cy="153" rx="3" ry="4" fill="#A85D77" stroke="none"/>
+<path d="M119 177q9 8 18 0" fill="none"/>
+<path d="m179 187 23 15-5 18-14-10z" fill="#A6E3C6" stroke="#397B6A"/>
+<rect x="71" y="178" width="114" height="15" rx="7" fill="#A6E3C6" stroke="#397B6A"/>
+<circle cx="182" cy="185" r="9" fill="#91D6BF" stroke="#397B6A"/>
+</g></svg>

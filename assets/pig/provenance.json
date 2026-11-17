@@ -1,0 +1,83 @@
+[
+  {
+    "file": "ac.png",
+    "sha256": "ca0869a74885c9f30c833abf4c491acf6469ef9bf1d39171e61f95eedea0a670",
+    "format": "PNG",
+    "frames": 1,
+    "license": "MIT",
+    "source": "tools/generate-original-assets.py",
+    "description": "Original geometric pink pig with mint scarf; no input images or fonts."
+  },
+  {
+    "file": "grumpy.gif",
+    "sha256": "d9711cfd6e80403920476e5e4ab38680f4d5d5f4e01a157c6f4a85cf45f642b2",
+    "format": "GIF",
+    "frames": 8,
+    "license": "MIT",
+    "source": "tools/generate-original-assets.py",
+    "description": "Original geometric pink pig with mint scarf; no input images or fonts."
+  },
+  {
+    "file": "happy.gif",
+    "sha256": "8e202b3b70ad00cdc909f7910a4a2e0dea2c03ab0d138674c5a2324a2ad3f596",
+    "format": "GIF",
+    "frames": 12,
+    "license": "MIT",
+    "source": "tools/generate-original-assets.py",
+    "description": "Original geometric pink pig with mint scarf; no input images or fonts."
+  },
+  {
+    "file": "idle.png",
+    "sha256": "c119c7de523829cf22509d96577402da51a1cb9a4b3eadb67fc7b5496da697c6",
+    "format": "PNG",
+    "frames": 1,
+    "license": "MIT",
+    "source": "tools/generate-original-assets.py",
+    "description": "Original geometric pink pig with mint scarf; no input images or fonts."
+  },
+  {
+    "file": "read.png",
+    "sha256": "b0831cc9ae64fd9d436398056056e9ef3b21ec4b32d43657674b344a78ce7284",
+    "format": "PNG",
+    "frames": 1,
+    "license": "MIT",
+    "source": "tools/generate-original-assets.py",
+    "description": "Original geometric pink pig with mint scarf; no input images or fonts."
+  },
+  {
+    "file": "sleep.png",
+    "sha256": "8187a323d9c4baf3ddd747ef6a12e4d51aa93ddfb066fc548ffa862aa1a05900",
+    "format": "PNG",
+    "frames": 1,
+    "license": "MIT",
+    "source": "tools/generate-original-assets.py",
+    "description": "Original geometric pink pig with mint scarf; no input images or fonts."
+  },
+  {
+    "file": "spin.gif",
+    "sha256": "a8237f1455bc25d781b982420c562db292fb440b2395794ca600fbbd989977ff",
+    "format": "GIF",
+    "frames": 12,
+    "license": "MIT",
+    "source": "tools/generate-original-assets.py",
+    "description": "Original geometric pink pig with mint scarf; no input images or fonts."
+  },
+  {
+    "file": "tle.gif",
+    "sha256": "1ca1329b9711522ba0836b356a76daaf2dd90700e9c752bdccee0944111a80b0",
+    "format": "GIF",
+    "frames": 12,
+    "license": "MIT",
+    "source": "tools/generate-original-assets.py",
+    "description": "Original geometric pink pig with mint scarf; no input images or fonts."
+  },
+  {
+    "file": "walk.gif",
+    "sha256": "304033cb8df1601a2a33d31148da7040468ca54ab12038232d1db5c0b67b78b2",
+    "format": "GIF",
+    "frames": 12,
+    "license": "MIT",
+    "source": "tools/generate-original-assets.py",
+    "description": "Original geometric pink pig with mint scarf; no input images or fonts."
+  }
+]
