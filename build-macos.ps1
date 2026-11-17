@@ -43,9 +43,13 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'packaging/macos/Info.plist') -D
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs/macos.md') -Destination (Join-Path $output '使用说明.md')
 foreach($notice in @('LICENSE','THIRD_PARTY_NOTICES.md','PRIVACY.md')) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $notice) -Destination (Join-Path $resources $notice) }
 $plistPath = Join-Path $contents 'Info.plist'
-[xml]$plist = [IO.File]::ReadAllText($plistPath)
-foreach($node in $plist.plist.dict.ChildNodes){if($node.Name -eq 'key' -and $node.InnerText -in @('CFBundleVersion','CFBundleShortVersionString')){$node.NextSibling.InnerText = $Version}}
-$plist.Save($plistPath)
+& /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $Version" $plistPath
+if($LASTEXITCODE -ne 0) { throw 'Cannot set bundle version' }
+& /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $Version" $plistPath
+if($LASTEXITCODE -ne 0) { throw 'Cannot set display version' }
+# Apple's parser rejects XML serializers that add an internal DTD subset.
+& plutil -lint $plistPath
+if($LASTEXITCODE -ne 0) { throw 'Info.plist invalid before signing' }
 & chmod +x (Join-Path $binary 'PigPigMe.Desktop') (Join-Path $binary 'PigPigMe.Qoj')
 if($LASTEXITCODE -ne 0) { throw 'chmod failed' }
 $entitlements = Join-Path $PSScriptRoot 'packaging/macos/entitlements.plist'
