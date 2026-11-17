@@ -15,7 +15,7 @@ $resources = Join-Path $contents 'Resources'
 New-Item -ItemType Directory -Path $binary,$resources | Out-Null
 $project = Join-Path $PSScriptRoot 'src/PigPigMe.Desktop/PigPigMe.Desktop.csproj'
 Invoke-ProjectDotNet publish $project -c Release -r $Runtime --self-contained true '-p:PublishSingleFile=true' '-p:DebugType=None' '-p:DebugSymbols=false' '-p:PublishTrimmed=false' "-p:Version=$Version" -o $binary
-  Keep non-executable content in Resources; macOS treats entries in MacOS as nested code.
+# Keep non-executable content in Resources; macOS treats entries in MacOS as nested code.
 foreach($item in Get-ChildItem -LiteralPath $binary) {
     if ($item.PSIsContainer -or ($item.Extension -ne '.dylib' -and $item.Name -notin @('PigPigMe.Desktop','createdump'))) {
         $source = [IO.Path]::GetFullPath($item.FullName)
@@ -25,19 +25,19 @@ foreach($item in Get-ChildItem -LiteralPath $binary) {
     }
 }
 $arch = if($Runtime -eq 'osx-arm64') { 'arm64' } else { 'x86_64' }
-  xcrun swiftc -O -target "$arch-apple-macos14.0" -framework Cocoa -framework WebKit -framework CryptoKit (Join-Path $PSScriptRoot 'src/PigPigMe.Mac/Qoj.swift') -o (Join-Path $binary 'PigPigMe.Qoj')
+& xcrun swiftc -O -target "$arch-apple-macos14.0" -framework Cocoa -framework WebKit -framework CryptoKit (Join-Path $PSScriptRoot 'src/PigPigMe.Mac/Qoj.swift') -o (Join-Path $binary 'PigPigMe.Qoj')
 if($LASTEXITCODE -ne 0) { throw 'Swift helper compilation failed' }
 $iconset = Join-Path $output 'PigPigMe.iconset'
 New-Item -ItemType Directory -Path $iconset | Out-Null
 $icon = Join-Path $PSScriptRoot 'assets/pig/idle.png'
 foreach($size in @(16,32,128,256,512)) {
-      sips -z $size $size $icon --out (Join-Path $iconset "icon_${size}x${size}.png") | Out-Null
+    & sips -z $size $size $icon --out (Join-Path $iconset "icon_${size}x${size}.png") | Out-Null
     if($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
     $double = $size * 2
-      sips -z $double $double $icon --out (Join-Path $iconset "icon_${size}x${size}@2x.png") | Out-Null
+    & sips -z $double $double $icon --out (Join-Path $iconset "icon_${size}x${size}@2x.png") | Out-Null
     if($LASTEXITCODE -ne 0) { throw 'Retina icon generation failed' }
 }
-  iconutil -c icns $iconset -o (Join-Path $resources 'PigPigMe.icns')
+& iconutil -c icns $iconset -o (Join-Path $resources 'PigPigMe.icns')
 if($LASTEXITCODE -ne 0) { throw 'Icon packaging failed' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'packaging/macos/Info.plist') -Destination (Join-Path $contents 'Info.plist')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs/macos.md') -Destination (Join-Path $output '使用说明.md')
@@ -46,27 +46,30 @@ $plistPath = Join-Path $contents 'Info.plist'
 [xml]$plist = [IO.File]::ReadAllText($plistPath)
 foreach($node in $plist.plist.dict.ChildNodes){if($node.Name -eq 'key' -and $node.InnerText -in @('CFBundleVersion','CFBundleShortVersionString')){$node.NextSibling.InnerText = $Version}}
 $plist.Save($plistPath)
-  chmod +x (Join-Path $binary 'PigPigMe.Desktop') (Join-Path $binary 'PigPigMe.Qoj')
+& chmod +x (Join-Path $binary 'PigPigMe.Desktop') (Join-Path $binary 'PigPigMe.Qoj')
 if($LASTEXITCODE -ne 0) { throw 'chmod failed' }
 $entitlements = Join-Path $PSScriptRoot 'packaging/macos/entitlements.plist'
-  Sign inner Mach-O files before sealing the bundle.
+# Sign inner Mach-O files before sealing the bundle.
 foreach($file in Get-ChildItem $binary -Recurse -File | Where-Object { $_.Extension -eq '.dylib' -or $_.Name -in @('PigPigMe.Qoj','createdump') }) {
-      codesign --force --sign - --entitlements $entitlements $file.FullName
+    & codesign --force --sign - --entitlements $entitlements $file.FullName
     if($LASTEXITCODE -ne 0) { throw "Signing failed: $($file.Name)" }
 }
-  codesign --force --sign - --entitlements $entitlements (Join-Path $output 'PigPigMe.app')
+# Replace the SDK-generated apphost signature before sealing this bundle.
+& codesign --remove-signature (Join-Path $binary 'PigPigMe.Desktop')
+if($LASTEXITCODE -ne 0) { throw 'Cannot replace apphost signature' }
+& codesign --force --sign - --identifier com.pigpigme.desktop --entitlements $entitlements (Join-Path $output 'PigPigMe.app')
 if($LASTEXITCODE -ne 0) { throw 'App signing failed' }
-  codesign --verify --deep --strict --verbose=2 (Join-Path $output 'PigPigMe.app')
+& codesign --verify --deep --strict --verbose=2 (Join-Path $output 'PigPigMe.app')
 if($LASTEXITCODE -ne 0) { throw 'Signature verification failed' }
-  plutil -lint (Join-Path $contents 'Info.plist')
+& plutil -lint (Join-Path $contents 'Info.plist')
 if($LASTEXITCODE -ne 0) { throw 'Info.plist invalid' }
-  Never include user data in distributable bundles.
+# Never include user data in distributable bundles.
 if(Get-ChildItem $contents -Recurse -Directory | Where-Object Name -in @('user-data','qoj-browser')) { throw 'Unexpected user data in bundle' }
-  python (Join-Path $PSScriptRoot 'tools/release-safety.py') --root $PSScriptRoot --package (Join-Path $output 'PigPigMe.app')
+& python (Join-Path $PSScriptRoot 'tools/release-safety.py') --root $PSScriptRoot --package (Join-Path $output 'PigPigMe.app')
 if($LASTEXITCODE -ne 0){throw 'Package safety check failed'}
 $zip = Join-Path $output "PigPigMe-$Runtime.zip"
-  ditto -c -k --sequesterRsrc --keepParent (Join-Path $output 'PigPigMe.app') $zip
+& ditto -c -k --sequesterRsrc --keepParent (Join-Path $output 'PigPigMe.app') $zip
 if($LASTEXITCODE -ne 0) { throw 'Archive failed' }
-  python (Join-Path $PSScriptRoot 'tools/release-safety.py') --root $PSScriptRoot --archive $zip
+& python (Join-Path $PSScriptRoot 'tools/release-safety.py') --root $PSScriptRoot --archive $zip
 if($LASTEXITCODE -ne 0){throw 'Archive safety check failed'}
 Get-FileHash -LiteralPath $zip -Algorithm SHA256
