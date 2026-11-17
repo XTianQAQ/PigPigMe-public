@@ -62,7 +62,12 @@ if($LASTEXITCODE -ne 0) { throw 'Apphost signing failed' }
 & codesign --force --sign - --identifier com.pigpigme.desktop --entitlements $entitlements (Join-Path $output 'PigPigMe.app')
 if($LASTEXITCODE -ne 0) { throw 'App signing failed' }
 & codesign --verify --deep --strict --verbose=2 (Join-Path $output 'PigPigMe.app')
-if($LASTEXITCODE -ne 0) { throw 'Signature verification failed' }
+if($LASTEXITCODE -ne 0) {
+    & codesign --display --verbose=4 --requirements - (Join-Path $output 'PigPigMe.app')
+    & codesign --display --verbose=4 --requirements - (Join-Path $binary 'PigPigMe.Desktop')
+    & plutil -p (Join-Path $contents 'Info.plist')
+    throw 'Signature verification failed'
+}
 & plutil -lint (Join-Path $contents 'Info.plist')
 if($LASTEXITCODE -ne 0) { throw 'Info.plist invalid' }
 # Never include user data in distributable bundles.

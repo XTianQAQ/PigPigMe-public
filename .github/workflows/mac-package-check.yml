@@ -1,0 +1,19 @@
+name: Verify macOS package
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and verify package
+        shell: pwsh
+        run: ./build-macos.ps1 -Runtime osx-arm64 -OutputDirectory dist/mac-check
