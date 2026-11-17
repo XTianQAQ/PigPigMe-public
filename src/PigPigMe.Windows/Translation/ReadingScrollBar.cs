@@ -98,8 +98,11 @@ internal sealed class ReadingTextBox : RichTextBox
 
 internal sealed class ReadingScrollBar : Control
 {
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Color? TrackColor { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Color? ThumbColor { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Color? ActiveColor { get; set; }
     private ReadingViewport viewport;
     private int lineStep = 20;

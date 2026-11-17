@@ -87,6 +87,7 @@ internal sealed class TrainingDateField : AppSurface
         enabled.CheckedChanged += (_, _) => input.Enabled = enabled.Checked;
         Controls.Add(input); Controls.Add(enabled);
     }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public DateTimeOffset? Value
     {
         get

@@ -43,6 +43,7 @@ internal sealed class TrainingTabs : Panel
         Controls.Add(content);
         Controls.Add(navigation);
     }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int SelectedIndex
     {
         get => selected;
@@ -102,6 +103,7 @@ internal sealed class TrainingTabs : Panel
 internal sealed class NavigationButton : Button
 {
     private bool selected, hovered;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool Selected
     {
         get => selected;

@@ -18,11 +18,16 @@ internal sealed class TrainingGrid : DataGridView
     public Control View => view ??= new TrainingGridView(this);
     internal int ItemHeight => Rows.Count > 0 ? Rows[0].Height : RowTemplate.Height;
     public ReadingScrollBar ScrollBar { get; } = new() { TrackColor = AppTheme.Surface, ThumbColor = AppTheme.Dim, ActiveColor = AppTheme.Accent, AccessibleName = "列表滚动条" };
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string EmptyTitle { get; set; } = "暂时没有内容";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string EmptyHint { get; set; } = "";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal Padding CellInsets { get; set; } = new(16, 0, 12, 0);
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal bool PixelScrolling { get; set; } = true;
     public event Action<object, string>? RowActionRequested;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Func<object, string, bool>? RowActionEnabled { get; set; }
     public bool IsActionColumn(int index) => index >= 0 && index < Columns.Count && Columns[index].Name.StartsWith("action/");
     public void AddRowAction(string key, string heading, int width)

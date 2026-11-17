@@ -57,6 +57,8 @@ foreach($file in Get-ChildItem $binary -Recurse -File | Where-Object { $_.Extens
 # Replace the SDK-generated apphost signature before sealing this bundle.
 & codesign --remove-signature (Join-Path $binary 'PigPigMe.Desktop')
 if($LASTEXITCODE -ne 0) { throw 'Cannot replace apphost signature' }
+& codesign --force --sign - --identifier com.pigpigme.desktop --entitlements $entitlements (Join-Path $binary 'PigPigMe.Desktop')
+if($LASTEXITCODE -ne 0) { throw 'Apphost signing failed' }
 & codesign --force --sign - --identifier com.pigpigme.desktop --entitlements $entitlements (Join-Path $output 'PigPigMe.app')
 if($LASTEXITCODE -ne 0) { throw 'App signing failed' }
 & codesign --verify --deep --strict --verbose=2 (Join-Path $output 'PigPigMe.app')

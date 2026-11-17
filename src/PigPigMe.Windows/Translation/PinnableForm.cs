@@ -10,8 +10,11 @@ internal class PinnableForm : Form
     private readonly ToolTip tips = new() { InitialDelay = 450, ReshowDelay = 150, AutoPopDelay = 3500, ShowAlways = true };
     private bool maximizingPressed;
     public event Action<bool>? PinChanged;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal Color ChromeBackground { get; set; } = TranslationTheme.Background;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal Color ChromeText { get; set; } = TranslationTheme.Text;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal Color ChromeMuted { get; set; } = TranslationTheme.Muted;
 
     protected PinnableForm()
@@ -39,6 +42,7 @@ internal class PinnableForm : Form
         caption.CloseButton.Click += (_, _) => Close();
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool IsPinned
     {
         get => TopMost;
@@ -207,7 +211,9 @@ internal sealed class WindowCaption : Control
 internal sealed class WindowCaptionButton(CaptionGlyph glyph) : Button
 {
     private bool hovering, pressed;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool Pinned { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool CaptionHover { get; set; }
 
     protected override void OnPaint(PaintEventArgs e)

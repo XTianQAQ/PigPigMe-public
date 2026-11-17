@@ -14,9 +14,12 @@ internal sealed class AppSelect : Control
     private ToolStripDropDown? pixelPopup;
     private PixelSelectList? pixelList;
     public List<object> Items { get; } = [];
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool CenterText { get; init; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int MaxVisibleItems { get; init; }
     public event EventHandler? SelectedIndexChanged;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int SelectedIndex
     {
         get => selectedIndex;

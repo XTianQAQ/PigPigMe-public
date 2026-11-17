@@ -33,6 +33,7 @@ internal sealed class TranslationForm : PinnableForm
     public event Action? CancelRequested;
     public bool IsRunning { get; private set; }
     public TranslationInput Input => new(input.Text, png) { SourceLanguage = sourceLanguage.SelectedIndex == 0 ? null : sourceLanguage.Text };
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string TargetLanguage
     {
         get => targetLanguage.Text;

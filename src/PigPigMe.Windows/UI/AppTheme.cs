@@ -115,7 +115,9 @@ internal static class AppTheme
 
 internal class AppSurface : Panel
 {
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool DrawBorder { get; set; } = true;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Color SurfaceColor { get; set; } = AppTheme.Surface;
     public AppSurface() { DoubleBuffered = true; SetStyle(ControlStyles.ResizeRedraw, true); BackColor = AppTheme.Surface; Padding = new Padding(12); }
     protected override void OnPaintBackground(PaintEventArgs e)
@@ -130,8 +132,11 @@ internal class AppSurface : Panel
 internal class AppButton : Button
 {
     private bool hovering, pressed;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool Primary { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool Quiet { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool AccentText { get; set; }
     public AppButton()
     {
