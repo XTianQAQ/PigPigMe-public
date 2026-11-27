@@ -185,22 +185,13 @@ internal sealed class PetWindow : Form
         menu.Items.Add(new ToolStripMenuItem("文字翻译…", null, (_, _) => Translation().OpenText()) { ShortcutKeyDisplayString = "Ctrl+Alt+Shift+T" });
         menu.Items.Add(new ToolStripMenuItem("截图翻译…", null, async (_, _) => await Translation().CaptureAsync()) { ShortcutKeyDisplayString = "Ctrl+Shift+Alt+A" });
         menu.Items.Add(new ToolStripSeparator());
-        // Deferred controls are retained below for a future release.
-        var tools = new ToolStripMenuItem("设置与工具");
-        tools.DropDownItems.Add("DeepSeek 设置…", null, (_, _) => Translation().OpenSettings());
-        var materials = new ToolStripMenuItem("互动素材");
-        materials.DropDownItems.Add("打开素材文件夹", null, (_, _) =>
+        menu.Items.Add("打开素材文件夹", null, (_, _) =>
         {
             try { Directory.CreateDirectory(interactionImages.Root); Process.Start(new ProcessStartInfo(interactionImages.Root) { UseShellExecute = true }); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             { ShowBubble("素材文件夹没有打开，请稍后重试。", 4500); }
         });
-        materials.DropDownItems.Add("重新加载", null, (_, _) => ReloadInteractionImages()); tools.DropDownItems.Add(materials);
-        var fullscreen = new ToolStripMenuItem("全屏时自动躲起来") { CheckOnClick = true, Checked = settings.HideInFullscreen };
-        fullscreen.CheckedChanged += (_, _) => { settings.HideInFullscreen = fullscreen.Checked; SaveSettings(); RefreshSuspension(); };
-        tools.DropDownItems.Add(fullscreen);
-        tools.DropDownItems.Add(new ToolStripSeparator()); tools.DropDownItems.Add("运行状态", null, (_, _) => ShowStatus());
-        menu.Items.Add(tools);
+        menu.Items.Add("查看运行状态", null, (_, _) => ShowStatus());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("暂时隐藏", null, (_, _) => { hiddenByUser = true; RefreshSuspension(); });
         menu.Items.Add("退出猪猪", null, (_, _) => Close());
@@ -298,20 +289,6 @@ internal sealed class PetWindow : Form
         else { bubble = null; bubbleUntil = DateTimeOffset.MinValue; }
         WakeAnimation();
         if (inspection) WriteMetrics("appearance-preview.json");
-    }
-
-    private void ReloadInteractionImages()
-    {
-        try
-        {
-            interactionImages.Reload();
-            idleAppearances.Configure(interactionImages.IdleImages(), lifetime.Elapsed);
-            asset = null; cache.Trim();
-            ApplyAction(engine.Current);
-            ShowBubble($"已加载 {interactionImages.Count} 张互动素材。\n空文件夹继续使用原有动作。", 5500);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        { ShowBubble("互动素材未能加载，请检查文件夹是否可读。", 5000); }
     }
 
     private void ShowBubble(string text, int duration)

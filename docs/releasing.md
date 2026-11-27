@@ -7,7 +7,7 @@
 1. 程序代码和公开版原创默认素材使用 [MIT 许可证](../LICENSE)，发布时一并附上。
 2. 公开版只使用确定性绘图脚本生成的原创默认资源，核对来源清单和脚本。私人原型的第三方 QQ 表情及其衍生图标不进入公开仓库和包，详见 [第三方声明](../THIRD_PARTY_NOTICES.md)。
 3. 审查所有待公开 Git 引用的历史，不只审查当前工作区。首次公开使用全新的干净仓库，不把旧私人仓库的历史、标签或附件导入。
-4. 审查 GitHub Releases、Actions artifacts、说明正文和其他已上传附件。个人迁移包即使经过加密也应移出面向公众的发布记录。
+4. 审查 GitHub Releases、Actions artifacts、说明正文和其他已上传附件。个人数据备份即使经过加密，也应移出面向公众的发布记录。
 5. 若曾发现真实凭据，先撤销或轮换，再处理历史与其他副本。仓库公开会使已存在的历史和附件可被他人访问；新公开仓库只导入经过审查的代码和原创资源。旧私人仓库保持私有。
 
 ## 发布安全门禁
@@ -60,7 +60,7 @@ Mac 包自带 .NET 10 LTS 运行时并使用当前配置的 ad-hoc 签名。Appl
 py -3 tools/release-safety.py --root . --package <应用目录>
 ```
 
-包中不得包含 `user-data`、QOJ / WebView2 / WebKit 用户资料、API 密钥文件、实际 `settings.json` / `training.json` / `todo.json` / `translation.json`、运行诊断、迁移包、恢复密钥、源码调试符号、构建缓存或素材原始备份。
+包中不得包含 `user-data`、QOJ / WebView2 / WebKit 用户资料、API 密钥文件、实际 `settings.json` / `training.json` / `todo.json` / `translation.json`、运行诊断、个人备份、旧版恢复密钥、源码调试符号、构建缓存或素材原始备份。
 
 应用运行所需的 `*.deps.json`、`*.runtimeconfig.json`、动作定义与来源清单可以随程序分发，它们不能携带本机配置。对打包 ZIP 还应检查文件清单、解压路径与敏感文件，避免多套一层压缩绕过目录检查。
 

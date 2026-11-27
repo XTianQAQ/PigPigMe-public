@@ -3,12 +3,25 @@ using System.Text.RegularExpressions;
 
 namespace PigPigMe.Core;
 
+[Flags]
+public enum ReadingStyle
+{
+    None = 0, Bold = 1, Italic = 2, Code = 4, Math = 8, Quote = 16,
+    Superscript = 32, Subscript = 64, LineBreak = 128, ParagraphBreak = 256
+}
+
+public readonly record struct ReadingSpan(string Text, ReadingStyle Style, int HeadingLevel = 0);
+
 public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrenderedMath)
 {
+    public IReadOnlyList<ReadingSpan> Spans { get; init; } = [];
+
     // Native RichEdit formatting: no browser, network assets or document editor are needed.
-    public static ReadableTranslation Render(string markdown)
+    public static ReadableTranslation Render(string markdown) => Render(markdown, includeSpans: false);
+
+    public static ReadableTranslation Render(string markdown, bool includeSpans)
     {
-        var writer = new Writer();
+        var writer = new Writer(includeSpans);
         var lines = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         char fence = '\0'; int fenceLength = 0;
         bool fallback = false;
@@ -20,12 +33,12 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
             {
                 if (fenceMatch.Success && fenceMatch.Groups[1].Value[0] == fence &&
                     fenceMatch.Groups[1].Length >= fenceLength && string.IsNullOrWhiteSpace(fenceMatch.Groups[2].Value)) { fence = '\0'; continue; }
-                writer.Group($@"\pard\li180\ri180\sa60\f1\fs{ReadingAppearance.CodeHalfPoints}\cf1\highlight3 ", () => writer.Write(line)); writer.Paragraph(); continue;
+                writer.Group($@"\pard\li180\ri180\sa60\f1\fs{ReadingAppearance.CodeHalfPoints}\cf1\highlight3 ", () => writer.Write(line), ReadingStyle.Code); writer.Paragraph(); continue;
             }
             if (fenceMatch.Success) { fence = fenceMatch.Groups[1].Value[0]; fenceLength = fenceMatch.Groups[1].Length; continue; }
             if (line.StartsWith("    ", StringComparison.Ordinal) || line.StartsWith('\t'))
             {
-                writer.Group($@"\pard\li180\sa60\f1\fs{ReadingAppearance.CodeHalfPoints}\cf1\highlight3 ", () => writer.Write(line.StartsWith('\t') ? line[1..] : line[4..]));
+                writer.Group($@"\pard\li180\sa60\f1\fs{ReadingAppearance.CodeHalfPoints}\cf1\highlight3 ", () => writer.Write(line.StartsWith('\t') ? line[1..] : line[4..]), ReadingStyle.Code);
                 writer.Paragraph(); continue;
             }
             if (trim.StartsWith(@"\[", StringComparison.Ordinal) || trim.StartsWith("$$", StringComparison.Ordinal))
@@ -34,21 +47,31 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
                 while (line.IndexOf(end, line.IndexOf(trim, StringComparison.Ordinal) + 2, StringComparison.Ordinal) < 0 && i + 1 < lines.Length)
                     line += "\n" + lines[++i];
             }
+            var last = line.Length - 1;
+            while (last >= 0 && line[last] == '\\') last--;
+            if ((line.Length - 1 - last) % 2 != 0) line = line[..^1];
+            trim = line.TrimStart();
             var heading = Regex.Match(line, @"^ {0,3}(#{1,6})\s+(.+)$");
-            var bullet = Regex.Match(line, @"^\s*[-+*]\s+(.+)$");
+            var bullet = Regex.Match(line, @"^\s*(?:\\?-|[+*])\s+(.+)$");
             var quote = trim.StartsWith("> ", StringComparison.Ordinal);
             var content = heading.Success ? heading.Groups[2].Value : bullet.Success ? bullet.Groups[1].Value : quote ? trim[2..] : line;
             var style = heading.Success ? $@"\pard\sb180\sa140\b\cf4\fs{Math.Max(28, 38 - heading.Groups[1].Length * 2)} " :
                 quote ? $@"\pard\li180\sa140\cf2\fs{ReadingAppearance.BodyHalfPoints} " :
                     $@"\pard\sa140\sl330\slmult1\cf1\fs{ReadingAppearance.BodyHalfPoints} ";
+            var headingLevel = heading.Success ? heading.Groups[1].Length : trim.TrimEnd() switch
+            {
+                "输入" or "输入格式" or "输出" or "输出格式" or "样例" or "示例" or "说明" => 2,
+                _ when i == 0 && Regex.IsMatch(trim, @"^[A-Z][0-9]*\.\s+\S") => 1,
+                _ => 0
+            };
             writer.Group(style, () =>
             {
                 if (bullet.Success) writer.Write("•  ");
                 Inline(content, writer, ref fallback, 0);
-            });
+            }, quote ? ReadingStyle.Quote : ReadingStyle.None, headingLevel);
             writer.Paragraph();
         }
-        return new(writer.Document(), writer.Text.ToString().TrimEnd('\n'), fallback);
+        return new(writer.Document(), writer.Text.ToString().TrimEnd('\n'), fallback) { Spans = writer.GetSpans() };
     }
 
     private static void Inline(string text, Writer writer, ref bool fallback, int depth)
@@ -62,13 +85,20 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
                 var marker = new string('`', count); var end = text.IndexOf(marker, i + count, StringComparison.Ordinal);
                 if (end >= 0)
                 {
-                    var code = text[(i + count)..end]; writer.Group($@"\f1\fs{ReadingAppearance.CodeHalfPoints}\highlight3 ", () => writer.Write(code));
+                    var code = text[(i + count)..end]; writer.Group($@"\f1\fs{ReadingAppearance.CodeHalfPoints}\highlight3 ", () => writer.Write(code), ReadingStyle.Code);
                     i = end + count; continue;
                 }
                 writer.Write(marker); i += count; continue;
             }
             string? close = null; var opening = 0; var display = false;
-            if (text.AsSpan(i).StartsWith(@"\(")) { close = @"\)"; opening = 2; }
+            var escapedMath = text.AsSpan(i).StartsWith(@"\\(") || text.AsSpan(i).StartsWith(@"\\[");
+            if (escapedMath)
+            {
+                display = text[i + 2] == '[';
+                close = display ? @"\\]" : @"\\)";
+                opening = 3;
+            }
+            else if (text.AsSpan(i).StartsWith(@"\(")) { close = @"\)"; opening = 2; }
             else if (text.AsSpan(i).StartsWith(@"\[")) { close = @"\]"; opening = 2; display = true; }
             else if (text[i] == '$') { display = i + 1 < text.Length && text[i + 1] == '$'; close = display ? "$$" : "$"; opening = close.Length; }
             if (close != null)
@@ -79,11 +109,12 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
                 if (end > i + opening)
                 {
                     var formula = text.Substring(i + opening, end - i - opening);
-                    var math = new Writer(); var parser = new MathParser(formula, math); parser.Parse();
+                    if (escapedMath) formula = formula.Replace(@"\\", @"\", StringComparison.Ordinal);
+                    var math = writer.CreateBuffer(); var parser = new MathParser(formula, math); parser.Parse();
                     if (parser.Supported)
                     {
                         if (display) writer.Line();
-                        writer.Group($@"\f2\fs{ReadingAppearance.MathHalfPoints + (display ? 2 : 0)} ", () => writer.Append(math));
+                        writer.Group($@"\f2\fs{ReadingAppearance.MathHalfPoints + (display ? 2 : 0)} ", () => writer.Append(math), ReadingStyle.Math);
                         if (display) writer.Line();
                     }
                     else { writer.Write(text[i..(end + close.Length)]); fallback = true; }
@@ -97,8 +128,8 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
                 var end = text.IndexOf(marker, i + marker.Length, StringComparison.Ordinal);
                 if (end > i + marker.Length)
                 {
-                    var inner = new Writer(); Inline(text[(i + marker.Length)..end], inner, ref fallback, depth + 1);
-                    writer.Group(strong ? @"\b " : @"\i ", () => writer.Append(inner)); i = end + marker.Length; continue;
+                    var inner = writer.CreateBuffer(); Inline(text[(i + marker.Length)..end], inner, ref fallback, depth + 1);
+                    writer.Group(strong ? @"\b " : @"\i ", () => writer.Append(inner), strong ? ReadingStyle.Bold : ReadingStyle.Italic); i = end + marker.Length; continue;
                 }
             }
             if (text[i] == '\\' && i + 1 < text.Length && @"\`*{}[]()#+-!$_>".Contains(text[i + 1]))
@@ -168,7 +199,8 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
             if (c is '^' or '_')
             {
                 var argument = Argument(depth + 1);
-                target.Group($@"{(c == '^' ? "\\super" : "\\sub")}\fs{ReadingAppearance.ScriptHalfPoints} ", () => target.Append(argument)); return;
+                target.Group($@"{(c == '^' ? "\\super" : "\\sub")}\fs{ReadingAppearance.ScriptHalfPoints} ", () => target.Append(argument),
+                    c == '^' ? ReadingStyle.Superscript : ReadingStyle.Subscript); return;
             }
             if (c != '\\')
             {
@@ -177,7 +209,7 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
                     // Cambria Math provides designed mathematical italics rather than a slanted body font.
                     // Italic h is the Unicode exception at U+210E; U+1D455 is unassigned.
                     var codePoint = c == 'h' ? 0x210E : c >= 'a' ? 0x1D44E + c - 'a' : 0x1D434 + c - 'A';
-                    target.Write(c.ToString(), char.ConvertFromUtf32(codePoint));
+                    target.Write(c.ToString(), char.ConvertFromUtf32(codePoint), ReadingStyle.Italic);
                 }
                 else target.Write(char.IsWhiteSpace(c) ? " " : c.ToString());
                 return;
@@ -194,7 +226,8 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
             if (command is "mathrm" or "mathit" or "mathbf" or "mathsf" or "mathtt")
             {
                 var argument = Argument(depth + 1, command == "mathit");
-                target.Group(command == "mathbf" ? @"\b " : command == "mathtt" ? @"\f1 " : "", () => target.Append(argument)); return;
+                target.Group(command == "mathbf" ? @"\b " : command == "mathtt" ? @"\f1 " : "", () => target.Append(argument),
+                    command == "mathbf" ? ReadingStyle.Bold : command == "mathtt" ? ReadingStyle.Code : ReadingStyle.None); return;
             }
             if (command == "mathbb")
             {
@@ -220,7 +253,7 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
 
         private Writer Argument(int depth, bool? useItalics = null)
         {
-            SkipSpace(); var value = new Writer();
+            SkipSpace(); var value = writer.CreateBuffer();
             var previous = italicVariables;
             if (useItalics.HasValue) italicVariables = useItalics.Value;
             try { Atom(value, depth); }
@@ -249,13 +282,36 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
         }
     }
 
-    private sealed class Writer
+    private sealed class Writer(bool includeSpans)
     {
         private readonly StringBuilder rtf = new();
+        private readonly List<ReadingSpan>? spans = includeSpans ? [] : null;
+        private readonly StringBuilder? spanText = includeSpans ? new() : null;
         public StringBuilder Text { get; } = new();
-        public void Write(string text, string? displayGlyphs = null)
+
+        public Writer CreateBuffer() => new(includeSpans);
+
+        public IReadOnlyList<ReadingSpan> GetSpans()
+        {
+            FlushSpan();
+            return spans?.AsReadOnly() ?? (IReadOnlyList<ReadingSpan>)[];
+        }
+
+        private void FlushSpan()
+        {
+            if (spanText is not { Length: > 0 }) return;
+            spans!.Add(new(spanText.ToString(), ReadingStyle.None));
+            spanText.Clear();
+        }
+        public void Write(string text, string? displayGlyphs = null, ReadingStyle style = ReadingStyle.None)
         {
             Text.Append(text);
+            if (style != ReadingStyle.None && spans != null)
+            {
+                FlushSpan();
+                spans.Add(new(text, style));
+            }
+            else spanText?.Append(text);
             foreach (var c in displayGlyphs ?? text)
             {
                 if (c is '\\' or '{' or '}') rtf.Append('\\').Append(c);
@@ -265,10 +321,44 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
                 else rtf.Append(@"\u").Append((short)c).Append('?');
             }
         }
-        public void Group(string controls, Action content) { rtf.Append('{').Append(controls); content(); rtf.Append('}'); }
-        public void Append(Writer other) { rtf.Append(other.rtf); Text.Append(other.Text); }
-        public void Paragraph() { rtf.Append(@"\par "); Text.Append('\n'); }
-        public void Line() { rtf.Append(@"\line "); Text.Append('\n'); }
+        public void Group(string controls, Action content, ReadingStyle style = ReadingStyle.None, int headingLevel = 0)
+        {
+            var styled = spans != null && (style != ReadingStyle.None || headingLevel > 0);
+            if (styled) FlushSpan();
+            var start = spans?.Count ?? 0;
+            rtf.Append('{').Append(controls);
+            content();
+            rtf.Append('}');
+            if (!styled) return;
+
+            FlushSpan();
+            for (var i = start; i < spans!.Count; i++)
+            {
+                var span = spans[i];
+                if (span.Style is ReadingStyle.LineBreak or ReadingStyle.ParagraphBreak) continue;
+                spans[i] = span with { Style = span.Style | style, HeadingLevel = Math.Max(span.HeadingLevel, headingLevel) };
+            }
+        }
+
+        public void Append(Writer other)
+        {
+            rtf.Append(other.rtf);
+            Text.Append(other.Text);
+            if (spans == null) return;
+            FlushSpan();
+            spans.AddRange(other.GetSpans());
+        }
+
+        public void Paragraph() => Break(@"\par ", ReadingStyle.ParagraphBreak);
+        public void Line() => Break(@"\line ", ReadingStyle.LineBreak);
+
+        private void Break(string control, ReadingStyle style)
+        {
+            rtf.Append(control);
+            Text.Append('\n');
+            FlushSpan();
+            spans?.Add(new("", style));
+        }
         private static string Color(int rgb) => $@"\red{(rgb >> 16) & 255}\green{(rgb >> 8) & 255}\blue{rgb & 255};";
         public string Document() => @"{\rtf1\ansi\deff0\uc1{\fonttbl{\f0 Microsoft YaHei UI;}{\f1 Consolas;}{\f2 Cambria Math;}}{\colortbl;" +
             Color(ReadingAppearance.Text) + Color(ReadingAppearance.MutedText) + Color(ReadingAppearance.Surface) + Color(ReadingAppearance.Heading) +

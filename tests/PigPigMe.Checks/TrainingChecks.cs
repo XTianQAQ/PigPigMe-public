@@ -13,6 +13,27 @@ internal static class TrainingChecks
             (int)JudgePlatform.Qoj == 3, "Luogu supports numeric profile UIDs and problem links without changing stored platform IDs");
         check(TrainingIdentity.Problem("https://codeforces.com/problemset/problem/2000/a").Key == "2000/A" &&
             TrainingIdentity.Problem("https://codeforces.com/contest/2000/problem/A?locale=en").Key == "2000/A", "CF problem URLs share one canonical key");
+        var references = new TrainingData { Contests = [new() { Id = "cf/2289", Title = "Codeforces Round 1137 (Div. 2)" }] };
+        check(references.ProblemReference(JudgePlatform.Codeforces, "2289/E") == "Round 1137 div2 E" &&
+            references.ProblemReference(JudgePlatform.Codeforces, "2289/B") == "Round 1137 div2 B", "CF references use the cached round number, division and problem index");
+        check(references.ProblemReference(JudgePlatform.Codeforces, "2288/E2", "Codeforces Round 1136 (Div. 3)") == "Round 1136 div3 E2" &&
+            references.ProblemReference(JudgePlatform.Codeforces, "2288/E2", "Educational Codeforces Round 200 (Rated for Div. 2)") == "Educational Codeforces Round 200 (Rated for Div. 2) E2" &&
+            references.ProblemReference(JudgePlatform.Codeforces, "2288/E2") == "2288/E2", "Saved contest names support offline display and unknown rounds keep their keys");
+        check(references.ProblemReference(JudgePlatform.AtCoder, "abc480_a") == "abc480 A" &&
+            references.ProblemReference(JudgePlatform.AtCoder, "typical90_a") == "typical90_a",
+            "AtCoder numbered contest task IDs display as contest and problem labels");
+        references.Contests.Add(new() { Id = "nowcoder/143482", Platform = JudgePlatform.Nowcoder, Title = "牛客练习赛160",
+            Problems = [new("325375", "E · 小红的相邻清仓", "")] });
+        check(references.ProblemReference(JudgePlatform.Nowcoder, "325379", "牛客练习赛160", "F · 小红的招牌（hard）") == "练习赛160 F" &&
+            references.ProblemReference(JudgePlatform.Nowcoder, "contest/143482/E") == "练习赛160 E" &&
+            references.ProblemReference(JudgePlatform.Nowcoder, "325375") == "练习赛160 E" &&
+            references.ProblemReference(JudgePlatform.Nowcoder, "999999") == "999999",
+            "Nowcoder references use saved problem labels, contest links or cached problem sets");
+        references.Contests.Add(new() { Platform = JudgePlatform.Nowcoder, Title = "牛客周赛 Round 168",
+            Problems = [new("325375", "A · 小红的相邻清仓", "")] });
+        check(references.ProblemReference(JudgePlatform.Nowcoder, "325375") == "325375" &&
+            references.ProblemReference(JudgePlatform.Nowcoder, "325375", "牛客周赛 Round 168", "A · 小红的相邻清仓") == "周赛168 A",
+            "Nowcoder only assigns a reused problem to a contest when its source is known");
         check(TrainingIdentity.Problem("https://qoj.ac/contest/123/problem/456").Key == "456", "QOJ contest problems match global problem IDs");
         foreach (var link in new[] { "file:///C:/Windows", "javascript:alert(1)", "https://codeforces.com.evil.test/contest/1/problem/A" })
         {
@@ -26,11 +47,21 @@ internal static class TrainingChecks
         check(d.Contests.Count == 1 && contest.Title == "new" && contest.WantVp && contest.VpAt == start && contest.Teammates == "队友" && contest.Notes == "保留", "Schedule refresh preserves VP plans, teammates, and notes");
         d.Upsolves.Add(new UpsolveItem { Platform = JudgePlatform.Codeforces, ProblemKey = "2000/A" });
         var ac = new JudgeSubmission(JudgePlatform.Codeforces, "123", "someone_else", "2000/A", "A", "https://codeforces.com/contest/2000/problem/A", "OK", start);
+        foreach (var (raw, label) in new[]
+        {
+            ("OK", "AC"), ("WRONG_ANSWER", "WA"), ("Time Limit Exceeded", "TLE"), ("内存超限", "MLE"),
+            ("IDLENESS_LIMIT_EXCEEDED", "ILE"), ("COMPILATION_ERROR", "CE"), ("RTE", "RE"),
+            ("PRESENTATION_ERROR", "PE"), ("PENDING", "评测中"), ("Custom verdict", "Custom verdict")
+        })
+            check((ac with { Verdict = raw }).ShortVerdict() == label, $"Display {raw} as {label}");
         d.MergeSubmissions([ac]); check(d.Upsolves[0].State == PracticeState.Pending, "Another account's AC cannot complete the current account's task");
         d.MergeSubmissions([ac with { Account = "fixture-cf", Verdict = "WRONG_ANSWER" }]);
         check(d.Upsolves[0].State == PracticeState.Pending, "Wrong answers do not complete upsolve tasks");
-        d.MergeSubmissions([ac with { Account = "fixture-cf", Id = "124" }, ac with { Account = "fixture-cf", Id = "124" }]);
-        check(d.Upsolves[0].State == PracticeState.Done && d.Submissions.Count == 3 && d.Upsolves[0].AcceptedBy == "fixture-cf", "AC updates completion once and duplicate submissions are removed");
+        var laterAc = ac with { Account = "fixture-cf", Id = "124" };
+        var earlierAc = ac with { Account = "Fixture-CF", Id = "126", ProblemKey = "2000/a", Time = start.AddMinutes(-5) };
+        d.MergeSubmissions([laterAc, laterAc, earlierAc]);
+        check(d.Upsolves[0].State == PracticeState.Done && d.Submissions.Count == 4 && d.Upsolves[0].AcceptedBy == "fixture-cf", "AC updates completion once and duplicate submissions are removed");
+        check(d.Upsolves[0].AcceptedAt == earlierAc.Time, "Practice records the earliest AC even when account and problem casing differ");
         d.MergeSubmissions([ac with { Account = "fixture-cf", Id = "125", Verdict = "TESTING" }]);
         d.MergeSubmissions([ac with { Account = "fixture-cf", Id = "125", Verdict = "OK" }]);
         check(d.Submissions.Single(s => s.Id == "125").Accepted, "A rejudged or formerly pending submission updates its cached verdict");

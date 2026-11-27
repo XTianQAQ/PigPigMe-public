@@ -9,6 +9,12 @@ namespace PigPigMe.Core;
 public sealed class TranslationOptions
 {
     public const string DefaultTargetLanguage = "简体中文";
+    public static IReadOnlyList<string> CommonTargetLanguages { get; } = Array.AsReadOnly(new[]
+    {
+        DefaultTargetLanguage, "繁體中文", "English", "日本語", "韩语", "法语", "德语", "西班牙语",
+        "葡萄牙语", "意大利语", "俄语", "阿拉伯语", "印地语", "越南语", "泰语"
+    });
+
     public string BaseUrl { get; set; } = "https://api.deepseek.com";
     public const string DefaultModel = "deepseek-flash";
     public string Model { get; set; } = DefaultModel;

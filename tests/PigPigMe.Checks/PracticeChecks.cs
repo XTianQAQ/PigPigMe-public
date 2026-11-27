@@ -58,6 +58,8 @@ internal static class PracticeChecks
         check(contest.WantVp && contest.VpDone && contest.Teammates == "teammate", "Explicit VP completion and teammate plans survive automatic updates");
         data = Data(); data.IgnoredAutomatic.Add(data.AutomaticKey(JudgePlatform.Codeforces, "contest", "cf/2000"));
         check(TrainingAutomation.Update(data, JudgePlatform.Codeforces, now).Contests == 0, "Removed automatic contests are not immediately re-added");
+        data = Data(); data.IgnoredAutomatic.Add(data.AutomaticKey(JudgePlatform.Codeforces, "vp", "cf/2000"));
+        check(TrainingAutomation.Update(data, JudgePlatform.Codeforces, now).Contests == 0, "VP entries removed by older desktop builds stay removed");
         data = Data(); data.Submissions.Add(attempt with { ProblemKey = "2000/C" });
         check(TrainingAutomation.Update(data, JudgePlatform.Codeforces, now).Contests == 0 && data.Upsolves.Count == 2,
             "CF contest identity detects participation even when the public problem index omits a submitted problem");

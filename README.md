@@ -14,7 +14,7 @@ PigPigMe 是一个 Windows / macOS 桌面宠物，提供互动、待办、算法
 
 分发包自带 .NET 10 LTS 运行时，普通用户无需安装 .NET SDK。Windows 请将整个应用目录放在当前用户可写的位置，保留 DLL、`assets` 和 `selection-worker`，不要只移动 EXE。QOJ 内嵌登录需要 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)；若系统尚未安装，按微软安装提示完成后重新打开软件。
 
-当前 Mac 预览版使用 ad-hoc 签名，尚未通过 Apple Developer ID 签名和公证。若系统拦截，确认下载来源后，在“系统设置 → 隐私与安全性”中允许本次打开，无需关闭 Gatekeeper。首次截图和钥匙串访问需要系统授权。Mac 功能差异见 [macOS 说明](docs/macos.md)。
+当前 Mac 预览版使用 ad-hoc 签名，尚未通过 Apple Developer ID 签名和公证。若系统拦截，确认下载来源后，在“系统设置 → 隐私与安全性”中允许本次打开，无需关闭 Gatekeeper。首次访问钥匙串时可能需要系统授权。Mac 功能差异见 [macOS 说明](docs/macos.md)。
 
 发布附件中的 `SHA256SUMS.txt` 可用于比对下载文件的 SHA-256；它用于完整性核对，不代替发布者代码签名。
 
@@ -32,7 +32,7 @@ PigPigMe 是一个 Windows / macOS 桌面宠物，提供互动、待办、算法
 - **桌宠互动**：启动时待在原地，支持点击、快速十连点和拖动反应；可配置自己的互动素材。
 - **待办清单**：P0～P4 优先级、截止日期和时间、进度备注、普通/长期/每日/每周/每月规则、编辑删除与撤销。
 - **比赛与补题**：近期赛程、VP 与补题计划、备注、平台账号同步、提交记录、总 AC 和北京时间今日 AC。不同平台可提供的数据范围不同，见 [训练清单说明](docs/training.md)。
-- **翻译**：文字和截图翻译、流式输出、停止、复制、HTTPS 兼容服务及模型设置。Windows 还提供全局划词/截图快捷键与阅读排版。
+- **翻译**：文字翻译、流式输出、停止、复制、阅读排版、HTTPS 兼容服务及模型设置。macOS 可在原文框上方选择简体中文、法语、俄语或英语。macOS 默认按 ⌘Z 直接框选，选完自动提交截图翻译。Windows 支持截图翻译和全局划词/截图快捷键。
 
 Windows 操作详见 [使用说明](使用说明.txt)，Mac 操作及当前差异详见 [macOS 说明](docs/macos.md)。自动识别测评网站的结果反应尚未接入。
 
@@ -47,9 +47,9 @@ Windows 操作详见 [使用说明](使用说明.txt)，Mac 操作及当前差�
 
 默认安装包不包含个人配置、API 密钥、浏览器会话、账号或训练记录。各用户应保管自己的应用数据目录；不要共用或直接上传使用过的整个应用文件夹。
 
-训练同步会访问所绑定的 OJ 平台及相关公开数据源；翻译时，原文或确认的截图会发送给自己配置的 API 服务。截图和译文不自动存盘。应用不会自动将个人数据上传到 GitHub。
+训练同步会访问所绑定的 OJ 平台及相关公开数据源；翻译时，原文或用户确认的截图会发送给自己配置的 API 服务。macOS 完成框选即提交，框选临时文件在读取后删除。应用不会自动将个人数据上传到 GitHub。
 
-更换电脑后需要重新填写 API 密钥并重新登录 OJ。个人迁移包含账号和记录，即使经过加密，也不属于公开发布附件。详细数据范围、备份与删除方式见 [隐私说明](PRIVACY.md)。
+更换电脑后，重新绑定 OJ 账号即可同步平台可提供的记录，QOJ 需要重新授权，翻译 API 密钥需要重新填写。待办、手写备注、自定义计划和互动素材保存在本机。详细数据范围、备份与删除方式见 [隐私说明](PRIVACY.md)。
 
 ## 开发与检查
 
@@ -59,7 +59,7 @@ Windows 操作详见 [使用说明](使用说明.txt)，Mac 操作及当前差�
 # Windows 原版及共享核心检查
 ./check.ps1
 
-# 跨平台客户端及数据迁移检查
+# 跨平台客户端及翻译设置检查
 ./check-desktop.ps1
 
 # 更新本机开发实例，保留原有用户数据
@@ -76,7 +76,7 @@ Windows 操作详见 [使用说明](使用说明.txt)，Mac 操作及当前差�
 
 默认小猪的可编辑矢量参考见 [pig.svg](assets/original-source/pig.svg)，生成脚本为 [generate-original-assets.py](tools/generate-original-assets.py)。素材生成使用 Pillow 11.3.0；普通使用和应用构建不需要 Python 绘图库。
 
-发布前执行源码、历史和包内容检查，详见 [发布流程](docs/releasing.md)。请勿将本机 `dist`、`user-data`、诊断、迁移备份、恢复密钥或素材原始备份加入 Git。
+发布前执行源码、历史和包内容检查，详见 [发布流程](docs/releasing.md)。请勿将本机 `dist`、`user-data`、诊断、个人备份或素材原始备份加入 Git。
 
 结构和扩展约定见 [架构](docs/architecture.md)、[性能](docs/performance.md) 和 [验证记录](docs/verification.md)。问题报告请先阅读 [安全说明](SECURITY.md)。
 

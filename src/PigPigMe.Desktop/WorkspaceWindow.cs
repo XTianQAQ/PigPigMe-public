@@ -1,18 +1,20 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using PigPigMe.Core;
-using PigPigMe.Portable;
 using System.Diagnostics;
-using System.Globalization;
 
 namespace PigPigMe.Desktop;
 internal sealed partial class WorkspaceWindow : Window
 {
-    private readonly TabControl tabs = new();
-    private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24, 8, 24, 16) };
+    private readonly (string Title, Control Body)[] pages;
+    private readonly Button[] pageLinks;
+    private readonly ContentControl pageBody = new();
+    private readonly TextBlock status = new() { Classes = { "secondary" }, TextWrapping = TextWrapping.Wrap };
+    private int selectedPage = -1;
     private readonly TrainingStore trainingStore = new(Program.DataFolder);
     private readonly TodoStore todoStore = new(Program.DataFolder);
     private TrainingData data = new();
@@ -22,21 +24,59 @@ internal sealed partial class WorkspaceWindow : Window
     private CancellationTokenSource? translationCancellation;
     private readonly DispatcherTimer deadlineTimer = new() { Interval = TimeSpan.FromSeconds(30) };
 
-    public WorkspaceWindow()
+    private readonly PetWindow pet;
+
+    public WorkspaceWindow(PetWindow pet)
     {
+        this.pet = pet;
         Title = "PigPigMe · 猪猪"; Width = 1080; Height = 760; MinWidth = 860; MinHeight = 600;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         try { data = trainingStore.Load(); tasks = todoStore.Load(); }
         catch (Exception e) { loadFailed = true; status.Text = "读取数据失败，已禁止写入：" + e.Message; }
-        var header = new TextBlock { Text = "猪猪陪你一起进步", FontSize = 26, FontWeight = FontWeight.SemiBold, Margin = new Thickness(24, 22, 24, 16) };
-        tabs.Items.Add(new TabItem { Header = "比赛与补题", Content = BuildTraining() });
-        tabs.Items.Add(new TabItem { Header = "待办清单", Content = BuildTodos() });
-        tabs.Items.Add(new TabItem { Header = "文字翻译", Content = BuildTranslation() });
-        tabs.Items.Add(new TabItem { Header = "设置与迁移", Content = BuildSettings() });
-        var layout = new DockPanel(); DockPanel.SetDock(header, Dock.Top); layout.Children.Add(header);
-        DockPanel.SetDock(status, Dock.Bottom); layout.Children.Add(status); layout.Children.Add(tabs); Content = layout;
+        pages =
+        [
+            ("比赛与补题", BuildTraining()),
+            ("待办清单", BuildTodos()),
+            ("文字翻译", BuildTranslation()),
+            ("设置", BuildSettings())
+        ];
+        pageLinks = pages.Select((page, index) =>
+        {
+            var button = ActionButton(page.Title, () => SelectPage(index));
+            button.Classes.Add("workspace-link");
+            return button;
+        }).ToArray();
+
+        var segments = new Border { Classes = { "workspace-segments" }, HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 }.With(pageLinks) };
+        var navigation = new Border { Classes = { "workspace-navigation" }, Child = segments };
+        status.Margin = new Thickness(0, 8, 0, 0);
+        status.IsVisible = !string.IsNullOrWhiteSpace(status.Text);
+        status.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty) status.IsVisible = !string.IsNullOrWhiteSpace(status.Text);
+        };
+
+        var layout = new DockPanel { Margin = new Thickness(28, 6, 28, 16) };
+        DockPanel.SetDock(navigation, Dock.Top);
+        DockPanel.SetDock(status, Dock.Bottom);
+        layout.Children.Add(navigation);
+        layout.Children.Add(status);
+        layout.Children.Add(pageBody);
+        Content = layout;
+        SelectPage(0);
         deadlineTimer.Tick += (_, _) => UpdateTodoUrgencies(); deadlineTimer.Start();
-        Closed += (_, _) => { lifetime.Cancel(); translationCancellation?.Cancel(); deadlineTimer.Stop(); screenshot.Source = null; screenshotBitmap?.Dispose(); lifetime.Dispose(); };
+        trainingRefreshTimer.Tick += async (_, _) => await RefreshTrainingWhenVisible();
+        Opened += (_, _) =>
+        {
+            MacWindow.SetDockIconVisible(true);
+            UpdateTrainingRefresh();
+        };
+        Closed += (_, _) =>
+        {
+            MacWindow.SetDockIconVisible(false);
+            lifetime.Cancel(); translationCancellation?.Cancel(); deadlineTimer.Stop(); trainingRefreshTimer.Stop(); lifetime.Dispose();
+        };
         if (Program.PreviewFile is { } path)
             Opened += (_, _) => DispatcherTimer.RunOnce(() =>
             {
@@ -44,7 +84,25 @@ internal sealed partial class WorkspaceWindow : Window
                 bitmap.Render(this); bitmap.Save(path);
             }, TimeSpan.FromSeconds(1));
     }
-    public void SelectPage(int page) => tabs.SelectedIndex = page;
+    public void SelectPage(int page)
+    {
+        if ((uint)page >= (uint)pages.Length) page = 0;
+        if (selectedPage == page) return;
+        if (selectedPage >= 0) SetNavigationSelection(pageLinks[selectedPage], false);
+        selectedPage = page;
+        SetNavigationSelection(pageLinks[page], true);
+        var (title, body) = pages[page];
+        pageBody.Content = body;
+        Title = $"猪猪 · {title}";
+        if (IsVisible) UpdateTrainingRefresh();
+    }
+
+    private static void SetNavigationSelection(Button button, bool selected)
+    {
+        button.Classes.Set("selected", selected);
+        AutomationProperties.SetItemStatus(button, selected ? "当前页面" : "");
+    }
+
     private void Writable() { if (loadFailed) throw new InvalidOperationException("原数据无法读取，已禁止写入。请保留原文件并检查数据。"); }
     private void Guard(Action action)
     {
@@ -79,6 +137,7 @@ internal sealed partial class WorkspaceWindow : Window
         Avalonia.Automation.AutomationProperties.SetName(input, label);
         return Column(Text(label), input);
     }
+    private static Control WorkspacePage(Control content) => new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
     private static Control Page(Control content) => new ScrollViewer { Content = content, Padding = new Thickness(24), HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
     private static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(TrainingIdentity.SafeUrl(url)) { UseShellExecute = true });
     private async Task<bool> Confirm(string message)

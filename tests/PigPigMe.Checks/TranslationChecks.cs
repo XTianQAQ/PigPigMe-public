@@ -29,6 +29,12 @@ internal static class TranslationChecks
             var prompt = json.RootElement.GetProperty("messages")[0].GetProperty("content").GetString()!;
             check(prompt.Contains("自动识别原文语言") && prompt.Contains("翻译为简体中文"), "Default requests detect the source and translate into Simplified Chinese");
 
+            await service.TranslateAsync(new("Hello"), new() { TargetLanguage = "荷兰语（比利时）" }, "fake-test-key", null, default);
+            using var custom = JsonDocument.Parse(body!);
+            var customPrompt = custom.RootElement.GetProperty("messages")[0].GetProperty("content").GetString()!;
+            check(customPrompt.Contains("自动识别原文语言") && customPrompt.Contains("翻译为荷兰语（比利时）"),
+                "Automatic source detection works with a custom target language");
+
             foreach (var (source, target, text) in new[] { ("法语", "日本語", "Bonjour"), ("日本語", "法语", "こんにちは") })
             {
                 await service.TranslateAsync(new(text) { SourceLanguage = source }, new() { TargetLanguage = target }, "fake-test-key", null, default);

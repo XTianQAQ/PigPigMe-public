@@ -569,7 +569,7 @@ internal sealed class TrainingForm : PinnableForm
         displayedSubmissionDate = date;
         var scope = date is { } selectedDate ? submissionsByDay[selectedDate] : submissionsByDay.SelectMany(day => day);
         submissionResults = searchQuery.Length == 0 ? scope.ToArray() :
-            scope.Where(s => Filter(s.Title, s.ProblemKey, s.Verdict, SubmissionVerdict(s), TrainingIdentity.Name(s.Platform))).ToArray();
+            scope.Where(s => Filter(s.Title, s.ProblemKey, s.Verdict, s.ShortVerdict(), TrainingIdentity.Name(s.Platform))).ToArray();
         RenderSubmissionPage(preservePosition);
     }
 
@@ -582,7 +582,7 @@ internal sealed class TrainingForm : PinnableForm
         var offset = submissionPage * SubmissionPageSize;
         foreach (var s in submissionResults.Skip(offset).Take(SubmissionPageSize))
         {
-            var i = submissions.Rows.Add(Time(s.Time), s.Title, SubmissionVerdict(s));
+            var i = submissions.Rows.Add(Time(s.Time), s.Title, s.ShortVerdict());
             submissions.Rows[i].Tag = s;
             submissions.Rows[i].Cells[1].ToolTipText = $"{s.Title}\n{TrainingIdentity.Name(s.Platform)} · {s.ProblemKey}";
             submissions.Rows[i].Cells[2].ToolTipText = s.Verdict;
@@ -596,16 +596,6 @@ internal sealed class TrainingForm : PinnableForm
         SetListHint(submissions, hasDay ? "当天暂无提交" : "还没有提交记录", hasDay ? "在热力图上选择其他日期，或点击“全部日期”。" : "先在“更多 → 账号与同步”绑定账号，再点击同步。");
     }
 
-    private static string SubmissionVerdict(JudgeSubmission submission) => submission.Accepted ? "AC" : submission.Verdict.Trim().ToUpperInvariant() switch
-    {
-        "WRONG_ANSWER" or "答案错误" => "WA",
-        "TIME_LIMIT_EXCEEDED" or "运行超时" or "时间超限" => "TLE",
-        "MEMORY_LIMIT_EXCEEDED" or "内存超限" => "MLE",
-        "COMPILATION_ERROR" or "编译错误" => "CE",
-        "RUNTIME_ERROR" or "运行错误" => "RE",
-        "" or "TESTING" or "PENDING" or "JUDGING" => "评测中",
-        _ => submission.Verdict
-    };
     private void SetListHint(TrainingGrid grid, string emptyTitle, string emptyHint)
     {
         grid.EmptyTitle = searchQuery.Length > 0 ? "没有匹配的内容" : emptyTitle;

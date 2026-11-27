@@ -65,7 +65,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Test core, data migration and desktop code
+      - name: Test core and desktop code
         shell: pwsh
         run: |
           dotnet run --project tests/PigPigMe.Checks -c Release

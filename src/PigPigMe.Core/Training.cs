@@ -61,6 +61,21 @@ public sealed record JudgeSubmission(JudgePlatform Platform, string Id, string A
             return verdict.ToUpperInvariant() is "AC" or "OK" or "ACCEPTED" or "正确" or "答案正确" or "通过" or "ACCEPTED!";
         }
     }
+
+    public string ShortVerdict() => Accepted ? "AC" : Verdict.Trim().Replace('_', ' ').ToUpperInvariant() switch
+    {
+        "WA" or "WRONG ANSWER" or "答案错误" => "WA",
+        "TLE" or "TIME LIMIT EXCEEDED" or "运行超时" or "时间超限" => "TLE",
+        "MLE" or "MEMORY LIMIT EXCEEDED" or "内存超限" or "内存超出" => "MLE",
+        "ILE" or "IDLENESS LIMIT EXCEEDED" or "空闲超时" => "ILE",
+        "CE" or "COMPILATION ERROR" or "COMPILE ERROR" or "编译错误" => "CE",
+        "RE" or "RTE" or "RUNTIME ERROR" or "RUN TIME ERROR" or "运行错误" => "RE",
+        "PE" or "PRESENTATION ERROR" or "格式错误" => "PE",
+        "OLE" or "OUTPUT LIMIT EXCEEDED" or "输出超限" => "OLE",
+        "SE" or "JUDGE ERROR" or "JUDGEMENT FAILED" or "FAILED" or "SYSTEM ERROR" or "系统错误" => "SE",
+        "" or "TESTING" or "PENDING" or "JUDGING" or "WAITING" or "WJ" or "WR" => "评测中",
+        _ => Verdict.Trim()
+    };
 }
 
 public sealed class TrainingData
@@ -88,6 +103,61 @@ public sealed class TrainingData
         item.AutomaticFor.Equals(Accounts.GetValueOrDefault(item.Platform, ""), StringComparison.OrdinalIgnoreCase);
     public string AutomaticKey(JudgePlatform platform, string kind, string id) => $"{platform}/{Accounts.GetValueOrDefault(platform, "").ToLowerInvariant()}/{kind}/{id.ToLowerInvariant()}";
 
+    public string ProblemReference(JudgePlatform platform, string problemKey, string? contestTitle = null, string? problemTitle = null)
+    {
+        if (platform == JudgePlatform.AtCoder)
+        {
+            var task = Regex.Match(problemKey, @"^((?:abc|arc|agc)[0-9]+)_([a-z][0-9]*)$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return task.Success ? $"{task.Groups[1].Value.ToLowerInvariant()} {task.Groups[2].Value.ToUpperInvariant()}" : problemKey;
+        }
+        if (platform == JudgePlatform.Nowcoder)
+            return NowcoderProblemReference(problemKey, contestTitle, problemTitle);
+        if (platform != JudgePlatform.Codeforces) return problemKey;
+        var separator = problemKey.IndexOf('/');
+        if (separator <= 0 || separator == problemKey.Length - 1) return problemKey;
+
+        var contestId = "cf/" + problemKey[..separator];
+        var cachedTitle = Contests.Find(contest => contest.Id == contestId)?.Title;
+        var title = string.IsNullOrWhiteSpace(cachedTitle) ? contestTitle?.Trim() : cachedTitle.Trim();
+        if (string.IsNullOrWhiteSpace(title)) return problemKey;
+
+        var round = Regex.Match(title, @"^(?:Codeforces\s+)?Round\s+([0-9]+)\s*\(\s*Div\.?\s*([1-4])\s*\)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var contestLabel = round.Success ? $"Round {round.Groups[1].Value} div{round.Groups[2].Value}" : title;
+        return $"{contestLabel} {problemKey[(separator + 1)..]}";
+    }
+
+    private string NowcoderProblemReference(string problemKey, string? contestTitle, string? problemTitle)
+    {
+        var contestKey = Regex.Match(problemKey, @"^contest/([0-9]+)/([A-Z]+)$");
+        if (contestKey.Success)
+        {
+            var contestId = "nowcoder/" + contestKey.Groups[1].Value;
+            var savedTitle = Contests.Find(c => c.Id == contestId)?.Title;
+            return FormatReference(savedTitle ?? contestTitle, contestKey.Groups[2].Value) ?? problemKey;
+        }
+
+        var savedReference = FormatReference(contestTitle, ProblemIndex(problemTitle));
+        if (savedReference != null) return savedReference;
+
+        // A problem can be reused in multiple contests, so require one unambiguous reference.
+        var references = Contests.Where(c => c.Platform == JudgePlatform.Nowcoder)
+            .SelectMany(c => c.Problems.Where(p => p.Key == problemKey)
+                .Select(p => FormatReference(c.Title, ProblemIndex(p.Title))))
+            .OfType<string>().Distinct().Take(2).ToArray();
+        return references.Length == 1 ? references[0] : problemKey;
+
+        static string ProblemIndex(string? title) => Regex.Match(title ?? "", @"^([A-Z]+[0-9]*)\s+·\s+").Groups[1].Value;
+
+        static string? FormatReference(string? title, string index)
+        {
+            if (string.IsNullOrWhiteSpace(title) || index.Length == 0) return null;
+            var round = Regex.Match(title, @"(练习赛|周赛|月赛)\s*(?:Round\s*)?([0-9]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return round.Success ? $"{round.Groups[1].Value}{round.Groups[2].Value} {index}" : $"{title.Trim()} {index}";
+        }
+    }
+
     public void MergeContests(IEnumerable<TrainingContest> incoming)
     {
         foreach (var item in incoming)
@@ -107,17 +177,35 @@ public sealed class TrainingData
 
     public void ApplyAccepted()
     {
-        foreach (var item in Upsolves.Where(u => u.State == PracticeState.Pending && IsCurrent(u)))
+        var pending = Upsolves.Where(item => item.State == PracticeState.Pending && IsCurrent(item) &&
+            Accounts.ContainsKey(item.Platform) && item.ProblemKey != null).ToList();
+        if (pending.Count == 0) return;
+
+        var acceptedDates = pending.GroupBy(item => item.Platform).ToDictionary(group => group.Key,
+            group => group.Select(item => item.ProblemKey).Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(key => key, _ => (DateTimeOffset?)null, StringComparer.OrdinalIgnoreCase));
+        foreach (var submission in Submissions)
         {
-            if (!Accounts.TryGetValue(item.Platform, out var account)) continue;
-            var ac = Submissions.Where(s => s.Platform == item.Platform && s.Accepted &&
-                s.Account.Equals(account, StringComparison.OrdinalIgnoreCase) &&
-                s.ProblemKey.Equals(item.ProblemKey, StringComparison.OrdinalIgnoreCase)).MinBy(s => s.Time);
-            if (ac != null) { item.State = PracticeState.Done; item.AcceptedAt = ac.Time; item.AcceptedBy = account; }
-            else if (item.Platform == JudgePlatform.Luogu && LuoguPassedProblems is { } snapshot &&
-                snapshot.Account.Equals(account, StringComparison.OrdinalIgnoreCase) &&
-                snapshot.Problems.Any(problem => problem.Key.Equals(item.ProblemKey, StringComparison.OrdinalIgnoreCase)))
-            { item.State = PracticeState.Done; item.AcceptedAt = null; item.AcceptedBy = account; }
+            if (acceptedDates.TryGetValue(submission.Platform, out var dates) &&
+                submission.Account?.Equals(Accounts[submission.Platform], StringComparison.OrdinalIgnoreCase) == true &&
+                submission.Accepted && submission.ProblemKey != null && dates.TryGetValue(submission.ProblemKey, out var earliest) &&
+                (earliest == null || submission.Time < earliest.Value))
+                dates[submission.ProblemKey] = submission.Time;
+        }
+
+        var luoguPassed = acceptedDates.ContainsKey(JudgePlatform.Luogu) && LuoguPassedProblems is { } snapshot &&
+            snapshot.Account.Equals(Accounts[JudgePlatform.Luogu], StringComparison.OrdinalIgnoreCase)
+            ? snapshot.Problems.Select(problem => problem.Key).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
+        foreach (var item in pending)
+        {
+            var date = acceptedDates[item.Platform][item.ProblemKey];
+            if (date == null && (item.Platform != JudgePlatform.Luogu || luoguPassed?.Contains(item.ProblemKey) != true))
+                continue;
+
+            item.State = PracticeState.Done;
+            item.AcceptedAt = date;
+            item.AcceptedBy = Accounts[item.Platform];
         }
     }
 }

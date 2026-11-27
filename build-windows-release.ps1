@@ -61,7 +61,7 @@ QOJ 内嵌登录需要 Microsoft Edge WebView2 Evergreen Runtime；缺少时请�
 每位用户自行设置 DeepSeek API 和绑定 OJ 账号。新安装没有开发者的账号、密钥、登录会话或训练记录。
 API 密钥由当前 Windows 账户加密保存在软件目录的 user-data 中。
 训练记录、设置及互动素材保存在本机；待办保存在 %LOCALAPPDATA%\PigPigMe。
-建议解压到当前用户可写的文件夹。迁移或更新前正常退出，并保留自己的 user-data、互动素材与待办数据。
+建议解压到当前用户可写的文件夹。更新前正常退出，并保留自己的 user-data、互动素材与待办数据。
 发送或转发软件时，请重新下载干净发布包，不要把使用过的程序目录直接分享给别人。
 '@ | Set-Content -LiteralPath (Join-Path $payload '发布说明.txt') -Encoding utf8
 

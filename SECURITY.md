@@ -4,7 +4,7 @@
 
 普通使用问题可以在 [Issues](https://github.com/XTianQAQ/PigPigMe-public/issues) 报告。请提供系统版本、软件版本、复现步骤和经过脱敏的错误信息。
 
-不要在 Issue、讨论、提交或 Release 中附上真实 API 密钥、密码、Cookie、浏览器用户资料、恢复密钥、个人迁移包或整个 `user-data`。仅隐藏界面上的密钥不足以使附带的数据文件适合公开分享。
+不要在 Issue、讨论、提交或 Release 中附上真实 API 密钥、密码、Cookie、浏览器用户资料、个人备份或整个 `user-data`。仅隐藏界面上的密钥不足以使附带的数据文件适合公开分享。
 
 ## 报告安全问题
 

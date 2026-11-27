@@ -7,4 +7,138 @@
   <Style Selector="Button.primary"><Setter Property="Background" Value="#A6E3C6"/><Setter Property="Foreground" Value="#122B23"/></Style>
   <Style Selector="TextBox"><Setter Property="MinHeight" Value="36"/><Setter Property="CornerRadius" Value="6"/></Style>
   <Style Selector="TextBlock.secondary"><Setter Property="Foreground" Value="#ADBAC8"/></Style>
+  <Style Selector="Border.workspace-navigation">
+    <Setter Property="Padding" Value="0,4,0,24"/>
+  </Style>
+  <Style Selector="Border.workspace-segments">
+    <Setter Property="Background" Value="#1B242C"/>
+    <Setter Property="BorderBrush" Value="#293745"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="Padding" Value="3"/>
+  </Style>
+  <Style Selector="Button.workspace-link">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="#BDCAD6"/>
+    <Setter Property="FontSize" Value="17"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="MinHeight" Value="46"/>
+    <Setter Property="Width" Value="136"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.training-link">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="#ADBAC8"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+  </Style>
+  <Style Selector="Button.workspace-link:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#26343E"/>
+    <Setter Property="Foreground" Value="#EDF2F7"/>
+  </Style>
+  <Style Selector="Button.training-link:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#26343E"/>
+    <Setter Property="Foreground" Value="#EDF2F7"/>
+  </Style>
+  <Style Selector="Button.workspace-link.selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="#29463E"/>
+    <Setter Property="Foreground" Value="#B7F0D7"/>
+  </Style>
+  <Style Selector="Button.training-link.selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="#223830"/>
+    <Setter Property="Foreground" Value="#B7F0D7"/>
+  </Style>
+  <Style Selector="Button.practice-action">
+    <Setter Property="Width" Value="44"/>
+    <Setter Property="Height" Value="44"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Border.training-surface">
+    <Setter Property="Background" Value="#1C232B"/>
+    <Setter Property="BorderBrush" Value="#293745"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="8"/>
+  </Style>
+  <Style Selector="Border.training-row">
+    <Setter Property="BorderBrush" Value="#2E3B46"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+  </Style>
+  <Style Selector="Border.training-row:pointerover">
+    <Setter Property="Background" Value="#253B36"/>
+  </Style>
+  <Style Selector="Border.training-row.selected">
+    <Setter Property="Background" Value="#253B36"/>
+  </Style>
+  <Style Selector="Border.training-row:focus-visible">
+    <Setter Property="BorderBrush" Value="#A6E3C6"/>
+  </Style>
+  <Style Selector="Border.training-badge">
+    <Setter Property="Background" Value="#27323D"/>
+    <Setter Property="Padding" Value="10,6"/>
+    <Setter Property="CornerRadius" Value="6"/>
+  </Style>
+  <Style Selector="Border.training-badge.accepted">
+    <Setter Property="Background" Value="#203C32"/>
+  </Style>
+  <Style Selector="Border.training-badge.accepted > TextBlock">
+    <Setter Property="Foreground" Value="#A6E3C6"/>
+  </Style>
+  <Style Selector="Border.training-badge.incorrect">
+    <Setter Property="Background" Value="#442A31"/>
+  </Style>
+  <Style Selector="Border.training-badge.incorrect > TextBlock">
+    <Setter Property="Foreground" Value="#FFADB6"/>
+  </Style>
+  <Style Selector="Border.training-badge.timeout">
+    <Setter Property="Background" Value="#423323"/>
+  </Style>
+  <Style Selector="Border.training-badge.timeout > TextBlock">
+    <Setter Property="Foreground" Value="#F5D089"/>
+  </Style>
+  <Style Selector="Border.training-badge.memory">
+    <Setter Property="Background" Value="#342E4A"/>
+  </Style>
+  <Style Selector="Border.training-badge.memory > TextBlock">
+    <Setter Property="Foreground" Value="#DCC8FF"/>
+  </Style>
+  <Style Selector="Border.training-badge.secondary-verdict">
+    <Setter Property="Background" Value="#27323D"/>
+  </Style>
+  <Style Selector="Border.training-badge.secondary-verdict > TextBlock">
+    <Setter Property="Foreground" Value="#BECEDD"/>
+  </Style>
+  <Style Selector="Button.training-stat">
+    <Setter Property="Background" Value="#27323D"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="MinHeight" Value="38"/>
+    <Setter Property="Padding" Value="10,6"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Border.training-stat">
+    <Setter Property="Background" Value="#27323D"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="MinHeight" Value="38"/>
+    <Setter Property="Padding" Value="10,6"/>
+  </Style>
+  <Style Selector="TextBlock.training-stat-label">
+    <Setter Property="Foreground" Value="#A6E3C6"/>
+    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.training-stat:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#31414E"/>
+  </Style>
+  <Style Selector="Button.training-stat:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1F2B35"/>
+  </Style>
+  <Style Selector="Button.heatmap-cell">
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="MinHeight" Value="10"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
 </Styles>

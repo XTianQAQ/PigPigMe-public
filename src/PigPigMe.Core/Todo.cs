@@ -10,6 +10,8 @@ public sealed record TodoItem
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Title { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool IsCompleted { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long PinOrder { get; set; }
     public int Priority { get; set; } = 2;
     public DateOnly? Date { get; set; }
     [JsonConverter(typeof(TodoTimeConverter))] public TimeOnly? Time { get; set; }

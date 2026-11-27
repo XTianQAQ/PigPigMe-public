@@ -49,7 +49,10 @@ public static class TrainingAutomation
                 platform == JudgePlatform.AtCoder && s.Url.StartsWith(contest.Url.TrimEnd('/') + "/tasks/", StringComparison.OrdinalIgnoreCase));
             if (!attempted)
             {
-                if (!contest.WantVp && !contest.VpDone && !data.IgnoredAutomatic.Contains(data.AutomaticKey(platform, "contest", contest.Id)))
+                // Older desktop builds stored removed VP entries under "vp".
+                if (!contest.WantVp && !contest.VpDone &&
+                    !data.IgnoredAutomatic.Contains(data.AutomaticKey(platform, "contest", contest.Id)) &&
+                    !data.IgnoredAutomatic.Contains(data.AutomaticKey(platform, "vp", contest.Id)))
                 { contest.WantVp = true; contest.AutomaticVpFor = account; addedContests++; }
                 continue;
             }
