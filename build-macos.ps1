@@ -2,10 +2,14 @@
 param(
     [ValidateSet('osx-arm64','osx-x64')][string]$Runtime = 'osx-arm64',
     [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.2.0',
+    [ValidatePattern('^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:(?:0|[1-9][0-9]*)|[0-9]*[A-Za-z-][A-Za-z0-9-]*)(?:\.(?:(?:0|[1-9][0-9]*)|[0-9]*[A-Za-z-][A-Za-z0-9-]*))*)?$')][string]$ReleaseTag,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot "dist/macos-$Runtime")
 )
 $ErrorActionPreference = 'Stop'
 if (!$IsMacOS) { throw '完整 .app 打包需要在 Mac 运行（Swift / Apple SDK / 签名）。Windows 可运行 check-desktop.ps1 验证托管代码。' }
+if ($ReleaseTag -and ($ReleaseTag.Substring(1).Split('-')[0] -ne $Version -or $ReleaseTag.Length -gt 100)) {
+    throw 'ReleaseTag 的主版本必须与 Version 一致，且最多 100 个字符。'
+}
 . (Join-Path $PSScriptRoot 'tools/dotnet-support.ps1')
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $output) { throw "输出目录已存在，请使用新的 -OutputDirectory：$output" }
@@ -14,7 +18,7 @@ $binary = Join-Path $contents 'MacOS'
 $resources = Join-Path $contents 'Resources'
 New-Item -ItemType Directory -Path $binary,$resources | Out-Null
 $project = Join-Path $PSScriptRoot 'src/PigPigMe.Desktop/PigPigMe.Desktop.csproj'
-Invoke-ProjectDotNet publish $project -c Release -r $Runtime --self-contained true '-p:PublishSingleFile=true' '-p:DebugType=None' '-p:DebugSymbols=false' '-p:PublishTrimmed=false' "-p:Version=$Version" -o $binary
+Invoke-ProjectDotNet publish $project -c Release -r $Runtime --self-contained true '-p:PublishSingleFile=true' '-p:DebugType=None' '-p:DebugSymbols=false' '-p:PublishTrimmed=false' "-p:Version=$Version" "-p:PigPigMeReleaseTag=$ReleaseTag" -o $binary
 # Keep non-executable content in Resources; macOS treats entries in MacOS as nested code.
 foreach($item in Get-ChildItem -LiteralPath $binary) {
     if ($item.PSIsContainer -or ($item.Extension -ne '.dylib' -and $item.Name -notin @('PigPigMe.Desktop','createdump'))) {

@@ -77,7 +77,7 @@ jobs:
           if ('${{ matrix.runtime }}' -eq 'win-x64') {
             ./build-windows-release.ps1 -Runtime win-x64 -Version '${{ needs.audit.outputs.version }}' -OutputDirectory dist/release
           } else {
-            ./build-macos.ps1 -Runtime '${{ matrix.runtime }}' -Version '${{ needs.audit.outputs.version }}' -OutputDirectory dist/release
+            ./build-macos.ps1 -Runtime '${{ matrix.runtime }}' -Version '${{ needs.audit.outputs.version }}' -ReleaseTag '${{ needs.audit.outputs.tag }}' -OutputDirectory dist/release
           }
       - name: Inspect archive again
         shell: pwsh

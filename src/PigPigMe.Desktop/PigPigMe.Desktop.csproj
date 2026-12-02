@@ -4,6 +4,9 @@
     <AssemblyName>PigPigMe.Desktop</AssemblyName><UseAppHost>true</UseAppHost>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+  <ItemGroup Condition="'$(PigPigMeReleaseTag)' != ''">
+    <AssemblyMetadata Include="PigPigMe.ReleaseTag" Value="$(PigPigMeReleaseTag)" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />

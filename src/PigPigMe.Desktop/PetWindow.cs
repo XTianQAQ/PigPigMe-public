@@ -23,7 +23,7 @@ internal sealed class PetWindow : Window
     private double dragThreshold;
     private bool held, dragging;
     private MacScreenshotHotkey? screenshotHotkey;
-    private bool restorePetAfterCapture, closing;
+    private bool capturing, restorePetAfterCapture, closing;
     private static string DisabledHotkeyPath => Path.Combine(Program.DataFolder, "disable-screenshot-hotkey");
     private static string ScreenshotShortcutPath => Path.Combine(Program.DataFolder, "screenshot-shortcut.json");
     internal ScreenshotShortcut CaptureShortcut { get; private set; } = ScreenshotShortcut.Load(ScreenshotShortcutPath);
@@ -152,6 +152,7 @@ internal sealed class PetWindow : Window
 
     internal void SetCaptureVisibility(bool capturing)
     {
+        this.capturing = capturing;
         if (capturing)
         {
             restorePetAfterCapture = IsVisible;
@@ -160,7 +161,7 @@ internal sealed class PetWindow : Window
         else if (restorePetAfterCapture)
         {
             restorePetAfterCapture = false;
-            if (!closing) MacWindow.ShowWithoutActivation(this);
+            ShowPet();
         }
     }
 
@@ -272,9 +273,14 @@ internal sealed class PetWindow : Window
         return item;
     }
 
+    internal void ShowPet()
+    {
+        if (!IsVisible && !capturing && !closing) MacWindow.ShowWithoutActivation(this);
+    }
+
     private void RestorePet()
     {
-        if (!IsVisible) Show();
+        if (!IsVisible) ShowPet();
         else OpenWorkspace(0);
     }
 

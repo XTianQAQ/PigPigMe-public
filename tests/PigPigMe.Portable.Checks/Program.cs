@@ -17,6 +17,7 @@ try
         throw new InvalidOperationException("Service settings must preserve the API path, model and language and use the HTTPS origin for the key namespace.");
 
     Console.WriteLine("PASS Translation settings round-trip and preserve the HTTPS origin for key lookup");
+    await ReleaseUpdateChecks.Run(folder.FullName);
 }
 finally
 {

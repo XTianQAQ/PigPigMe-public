@@ -110,10 +110,9 @@ internal sealed partial class WorkspaceWindow
                     UpdateTodo(item with { PinOrder = pinned ? 0 : checked(tasks.Max(t => t.PinOrder) + 1) })), PinIcon, pinned),
                 PracticeIcon(ActionButton(item.IsCompleted ? "撤销完成" : "完成", () =>
                     UpdateTodo(item with { IsCompleted = !item.IsCompleted })), CompleteIcon, item.IsCompleted),
-                PracticeIcon(AsyncButton("删除", async () =>
+                PracticeIcon(ActionButton("删除", () =>
                 {
                     Writable();
-                    if (!await Confirm("删除这条待办？删除后可以撤销。")) return;
                     SaveTodos(tasks.Where(t => t.Id != item.Id).ToList());
                     deletedTodo = item;
                     undoTodoButton!.IsEnabled = true;

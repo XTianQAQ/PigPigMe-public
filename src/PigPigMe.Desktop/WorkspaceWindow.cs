@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -10,6 +11,11 @@ using System.Diagnostics;
 namespace PigPigMe.Desktop;
 internal sealed partial class WorkspaceWindow : Window
 {
+    private static readonly Geometry PigIcon = Geometry.Parse(
+        "M4,9 L3,4 L8,6 Q12,4.5 16,6 L21,4 L20,9 Q22,11 22,14 Q22,20 12,20 Q2,20 2,14 Q2,11 4,9 Z " +
+        "M7.5,10 V10.2 M16.5,10 V10.2 " +
+        "M8,14.5 C8,12.8 9.5,12 12,12 C14.5,12 16,12.8 16,14.5 C16,16.2 14.5,17 12,17 C9.5,17 8,16.2 8,14.5 Z " +
+        "M10.7,14.5 V14.7 M13.3,14.5 V14.7");
     private readonly (string Title, Control Body)[] pages;
     private readonly Button[] pageLinks;
     private readonly ContentControl pageBody = new();
@@ -49,7 +55,19 @@ internal sealed partial class WorkspaceWindow : Window
 
         var segments = new Border { Classes = { "workspace-segments" }, HorizontalAlignment = HorizontalAlignment.Left,
             Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 }.With(pageLinks) };
-        var navigation = new Border { Classes = { "workspace-navigation" }, Child = segments };
+        var header = new DockPanel();
+        if (OperatingSystem.IsMacOS())
+        {
+            var restorePet = PracticeIcon(ActionButton("显示猪猪", pet.ShowPet), PigIcon);
+            restorePet.Classes.Add("workspace-action");
+            restorePet.Bind(IsEnabledProperty, new Binding("!IsVisible") { Source = pet });
+            var actions = Row(restorePet, BuildUpdateButton());
+            actions.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(actions, Dock.Right);
+            header.Children.Add(actions);
+        }
+        header.Children.Add(segments);
+        var navigation = new Border { Classes = { "workspace-navigation" }, Child = header };
         status.Margin = new Thickness(0, 8, 0, 0);
         status.IsVisible = !string.IsNullOrWhiteSpace(status.Text);
         status.PropertyChanged += (_, e) =>
@@ -71,6 +89,7 @@ internal sealed partial class WorkspaceWindow : Window
         {
             MacWindow.SetDockIconVisible(true);
             UpdateTrainingRefresh();
+            if (updateButton != null) _ = InitializeUpdates();
         };
         Closed += (_, _) =>
         {
@@ -140,13 +159,6 @@ internal sealed partial class WorkspaceWindow : Window
     private static Control WorkspacePage(Control content) => new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
     private static Control Page(Control content) => new ScrollViewer { Content = content, Padding = new Thickness(24), HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
     private static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(TrainingIdentity.SafeUrl(url)) { UseShellExecute = true });
-    private async Task<bool> Confirm(string message)
-    {
-        var dialog = new Window { Title = "确认操作", Width = 430, Height = 200, WindowStartupLocation = WindowStartupLocation.CenterOwner, CanResize = false };
-        dialog.Content = new Border { Padding = new Thickness(24), Child = Column(Text(message), Row(
-            ActionButton("取消", () => dialog.Close(false)), ActionButton("确认", () => dialog.Close(true), true))) };
-        return await dialog.ShowDialog<bool>(this);
-    }
 }
 internal static class PanelExtensions
 {
