@@ -14,6 +14,15 @@ trace, recolor or reuse the private prototype's character images.
 Generated-file hashes and descriptions are recorded in
 `assets/pig/provenance.json`.
 
+## macOS application icon
+
+The macOS application icon uses the Noto Emoji pig (U+1F416), copyright
+Google, Inc., under the Apache License, Version 2.0. PigPigMe rasterizes the
+[upstream SVG](https://github.com/googlefonts/noto-emoji/blob/9a5261d871451f9b5183c93483cbd68ed916b1e9/svg/emoji_u1f416.svg)
+to a transparent PNG for App Bundle icon generation. The license is available
+[in the repository](packaging/macos/Noto-Emoji-LICENSE.txt) and included in
+the app's Resources directory.
+
 ## Material excluded from the public project
 
 The earlier private prototype used third-party QQ expression images, GIFs and

@@ -33,7 +33,7 @@ $arch = if($Runtime -eq 'osx-arm64') { 'arm64' } else { 'x86_64' }
 if($LASTEXITCODE -ne 0) { throw 'Swift helper compilation failed' }
 $iconset = Join-Path $output 'PigPigMe.iconset'
 New-Item -ItemType Directory -Path $iconset | Out-Null
-$icon = Join-Path $PSScriptRoot 'assets/pig/idle.png'
+$icon = Join-Path $PSScriptRoot 'packaging/macos/app-icon.png'
 foreach($size in @(16,32,128,256,512)) {
     & sips -z $size $size $icon --out (Join-Path $iconset "icon_${size}x${size}.png") | Out-Null
     if($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
@@ -46,6 +46,7 @@ if($LASTEXITCODE -ne 0) { throw 'Icon packaging failed' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'packaging/macos/Info.plist') -Destination (Join-Path $contents 'Info.plist')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs/macos.md') -Destination (Join-Path $output '使用说明.md')
 foreach($notice in @('LICENSE','THIRD_PARTY_NOTICES.md','PRIVACY.md')) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $notice) -Destination (Join-Path $resources $notice) }
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'packaging/macos/Noto-Emoji-LICENSE.txt') -Destination $resources
 $plistPath = Join-Path $contents 'Info.plist'
 & /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $Version" $plistPath
 if($LASTEXITCODE -ne 0) { throw 'Cannot set bundle version' }
