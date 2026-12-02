@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using PigPigMe.Core;
 using System.Globalization;
@@ -7,7 +9,7 @@ namespace PigPigMe.Desktop;
 internal sealed partial class WorkspaceWindow
 {
     private readonly StackPanel todoRows = new() { Spacing = 8 };
-    private readonly ComboBox todoSort = new() { ItemsSource = new[] { "按优先级", "按截止时间" }, SelectedIndex = 0, MinWidth = 150 };
+    private bool sortTodosByDeadline;
     private TodoItem? deletedTodo;
     private Button? undoTodoButton;
     private static readonly Geometry AddTodoIcon = Geometry.Parse("M12,4 V20 M4,12 H20");
@@ -22,7 +24,7 @@ internal sealed partial class WorkspaceWindow
     }
     private Control BuildTodos()
     {
-        todoSort.SelectionChanged += (_, _) => RefreshTodos();
+        var addTodo = PracticeIcon(AsyncButton("添加待办", () => EditTodo(null)), AddTodoIcon, active: true);
         undoTodoButton = PracticeIcon(ActionButton("撤销删除", () =>
         {
             Writable();
@@ -32,9 +34,46 @@ internal sealed partial class WorkspaceWindow
             undoTodoButton!.IsEnabled = false;
         }), UndoTodoIcon);
         undoTodoButton.IsEnabled = false;
+
+        var sortLabel = Text("按优先级");
+        sortLabel.VerticalAlignment = VerticalAlignment.Center;
+        sortLabel.TextWrapping = TextWrapping.NoWrap;
+        var chevron = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse("M1,1 L5,5 9,1"), Stroke = Brush.Parse("#ADBAC8"),
+            StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var sortContent = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
+        sortContent.Children.Add(sortLabel);
+        Grid.SetColumn(chevron, 1);
+        sortContent.Children.Add(chevron);
+
+        var sortMenu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        var sort = new Button
+        {
+            Content = sortContent, Flyout = sortMenu, MinWidth = 132,
+            FontWeight = FontWeight.Medium, HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        AutomationProperties.SetName(sort, "排序方式：按优先级");
+        foreach (var (label, byDeadline) in new[] { ("按优先级", false), ("按截止时间", true) })
+        {
+            var item = new MenuItem { Header = label, ToggleType = MenuItemToggleType.Radio };
+            sortMenu.Opening += (_, _) => item.IsChecked = sortTodosByDeadline == byDeadline;
+            item.Click += (_, _) =>
+            {
+                sortTodosByDeadline = byDeadline;
+                sortLabel.Text = label;
+                AutomationProperties.SetName(sort, $"排序方式：{label}");
+                RefreshTodos();
+            };
+            sortMenu.Items.Add(item);
+        }
+
+        foreach (var button in new[] { addTodo, undoTodoButton, sort })
+            button.Classes.Add("todo-toolbar-action");
         RefreshTodos();
-        return WorkspacePage(Column(Row(PracticeIcon(AsyncButton("添加待办", () => EditTodo(null)), AddTodoIcon),
-            undoTodoButton, todoSort),
+        return WorkspacePage(Column(Row(addTodo, undoTodoButton, sort),
             Text("P0–P4 优先级 · 截止时间按本机时区计算 · 周期规则随数据保留", true), todoRows));
     }
     private void SaveTodos(List<TodoItem> next)
@@ -53,7 +92,7 @@ internal sealed partial class WorkspaceWindow
     private void RefreshTodos()
     {
         todoRows.Children.Clear(); deadlineLabels.Clear();
-        foreach (var item in TodoItem.Sort(tasks, todoSort.SelectedIndex == 1).OrderByDescending(t => t.PinOrder))
+        foreach (var item in TodoItem.Sort(tasks, sortTodosByDeadline).OrderByDescending(t => t.PinOrder))
         {
             var urgency = item.DeadlineUrgency(DateTime.Now);
             var date = Text(item.ScheduleLabel); deadlineLabels[item] = date;

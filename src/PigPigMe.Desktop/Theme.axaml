@@ -56,6 +56,27 @@
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
+  <Style Selector="Button.todo-toolbar-action">
+    <Setter Property="MinHeight" Value="44"/>
+    <Setter Property="Background" Value="#1B242C"/>
+    <Setter Property="Foreground" Value="#EDF2F7"/>
+    <Setter Property="BorderBrush" Value="#293745"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.todo-toolbar-action:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#26343E"/>
+    <Setter Property="BorderBrush" Value="#293745"/>
+  </Style>
+  <Style Selector="Button.todo-toolbar-action:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1F2B35"/>
+    <Setter Property="BorderBrush" Value="#293745"/>
+  </Style>
+  <Style Selector="Button.todo-toolbar-action:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="Opacity" Value="0.45"/>
+  </Style>
   <Style Selector="Border.training-surface">
     <Setter Property="Background" Value="#1C232B"/>
     <Setter Property="BorderBrush" Value="#293745"/>

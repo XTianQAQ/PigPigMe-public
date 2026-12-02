@@ -8,9 +8,9 @@ PigPigMe 是一个 Windows / macOS 桌面宠物，提供互动、待办、算法
 
 | 系统 | 下载文件 | 安装方式 |
 |---|---|---|
-| Windows 10 / 11，64 位 | `PigPigMe-win-x64.zip` | 解压整个目录，打开 `PigPigMe/PigPigMe.exe` |
-| macOS 14+，Apple Silicon（M 系列） | `PigPigMe-osx-arm64.zip` | 解压后把 `PigPigMe.app` 拖入“应用程序” |
-| macOS 14+，Intel | `PigPigMe-osx-x64.zip` | 解压后把 `PigPigMe.app` 拖入“应用程序” |
+| Windows 10 / 11，64 位 | [`PigPigMe-win-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v0.2.0-preview.1/PigPigMe-win-x64.zip) | 解压整个目录，打开 `PigPigMe/PigPigMe.exe` |
+| macOS 14+，Apple Silicon（M 系列） | [`PigPigMe-osx-arm64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v0.2.0-preview.3/PigPigMe-osx-arm64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
+| macOS 14+，Intel | [`PigPigMe-osx-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v0.2.0-preview.3/PigPigMe-osx-x64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
 
 分发包自带 .NET 10 LTS 运行时，普通用户无需安装 .NET SDK。Windows 请将整个应用目录放在当前用户可写的位置，保留 DLL、`assets` 和 `selection-worker`，不要只移动 EXE。QOJ 内嵌登录需要 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)；若系统尚未安装，按微软安装提示完成后重新打开软件。
 
@@ -30,7 +30,7 @@ PigPigMe 是一个 Windows / macOS 桌面宠物，提供互动、待办、算法
 ## 功能
 
 - **桌宠互动**：启动时待在原地，支持点击、快速十连点和拖动反应；可配置自己的互动素材。
-- **待办清单**：P0～P4 优先级、截止日期和时间、进度备注、普通/长期/每日/每周/每月规则、编辑删除与撤销。
+- **待办清单**：P0～P4 优先级、截止日期和时间、进度备注、普通/长期/每日/每周/每月规则、编辑删除与撤销。macOS 工具栏采用统一的深色圆角样式，可按优先级或截止时间排序。
 - **比赛与补题**：近期赛程、VP 与补题计划、备注、平台账号同步、提交记录、总 AC 和北京时间今日 AC。不同平台可提供的数据范围不同，见 [训练清单说明](docs/training.md)。
 - **翻译**：文字翻译、流式输出、停止、复制、阅读排版、HTTPS 兼容服务及模型设置。macOS 可在原文框上方选择简体中文、法语、俄语或英语。macOS 默认按 ⌘Z 直接框选，选完自动提交截图翻译。Windows 支持截图翻译和全局划词/截图快捷键。
 
