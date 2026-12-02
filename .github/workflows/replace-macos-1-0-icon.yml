@@ -1,0 +1,186 @@
+name: Replace macOS 1.0 icon
+on:
+  push:
+    branches: ['release/macos-v1.0.0-icon']
+    paths: ['.github/workflows/replace-macos-1-0-icon.yml']
+permissions:
+  contents: read
+concurrency:
+  group: replace-macos-1-0-icon
+  cancel-in-progress: false
+env:
+  SOURCE_SHA: e3aa820b0daac96df1081aa761afe4df9ac6a1bf
+  RELEASE_TAG: v1.0.0
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p 'release*test.py' -v
+      - run: python tools/release-safety.py --root . --tracked --history
+  package:
+    needs: audit
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: osx-arm64
+            runner: macos-15
+          - runtime: osx-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test core and desktop code
+        shell: pwsh
+        run: |
+          dotnet run --project tests/PigPigMe.Checks -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Core checks failed' }
+          ./check-desktop.ps1
+      - name: Build and audit archive
+        shell: pwsh
+        run: ./build-macos.ps1 -Runtime '${{ matrix.runtime }}' -Version '1.0.0' -ReleaseTag v1.0.0 -OutputDirectory dist/macos-release
+      - name: Start packaged app with isolated data
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          app=dist/macos-release/PigPigMe.app
+          codesign --verify --deep --strict "$app"
+          test -s "$app/Contents/Resources/Noto-Emoji-LICENSE.txt"
+          iconutil -c iconset "$app/Contents/Resources/PigPigMe.icns" -o "$RUNNER_TEMP/PigPigMe.iconset"
+          test -s "$RUNNER_TEMP/PigPigMe.iconset/icon_256x256.png"
+          for page in 0 1 2 3; do
+            "$app/Contents/MacOS/PigPigMe.Desktop" --smoke-test --data-directory "$RUNNER_TEMP/PigPigMe-smoke" --preview-page "$page" --render-preview "$RUNNER_TEMP/mac-preview-$page.png"
+            test -s "$RUNNER_TEMP/mac-preview-$page.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.runtime }}
+          path: dist/macos-release/PigPigMe-${{ matrix.runtime }}.zip
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: [audit, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macos-osx-*
+          path: verified-artifacts
+          merge-multiple: true
+      - name: Back up current release assets
+        shell: bash
+        run: |
+          gh release download "$RELEASE_TAG" --dir previous-assets \
+            --pattern PigPigMe-osx-arm64.zip --pattern PigPigMe-osx-x64.zip --pattern SHA256SUMS.txt
+          (cd previous-assets && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previous-macos-1-0-assets
+          path: previous-assets
+          if-no-files-found: error
+          retention-days: 14
+      - name: Verify and replace the Mac release assets
+        shell: bash
+        run: |
+          arm=PigPigMe-osx-arm64.zip
+          intel=PigPigMe-osx-x64.zip
+          python tools/release-safety.py --root . --archive "verified-artifacts/$arm" --archive "verified-artifacts/$intel"
+          (cd verified-artifacts && sha256sum "$arm" "$intel" > SHA256SUMS.txt)
+          python - <<'PYTHON'
+          import hashlib
+          import json
+          import os
+          import shutil
+          import subprocess
+          from pathlib import Path
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["RELEASE_TAG"]
+          suffix = os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+          names = ("PigPigMe-osx-arm64.zip", "PigPigMe-osx-x64.zip", "SHA256SUMS.txt")
+          stage_dir = Path("staging-assets")
+          stage_dir.mkdir()
+          staged = {name: f"staged-{suffix}-{name}" for name in names}
+
+          def gh(*args):
+              return subprocess.check_output(("gh", *args), text=True)
+
+          def assets():
+              release = json.loads(gh("api", f"repos/{repo}/releases/tags/{tag}"))
+              if release["draft"] or release.get("immutable"):
+                  raise RuntimeError("Expected a published, editable release.")
+              return {asset["name"]: asset for asset in release["assets"]}
+
+          def digest(path):
+              with path.open("rb") as file:
+                  return "sha256:" + hashlib.file_digest(file, "sha256").hexdigest()
+
+          def rename(asset_id, name):
+              gh("api", "-X", "PATCH", f"repos/{repo}/releases/assets/{asset_id}", "-f", f"name={name}")
+
+          current = assets()
+          old_ids = {name: current[name]["id"] for name in names}
+          for name in names:
+              if current[name]["digest"] != digest(Path("previous-assets") / name):
+                  raise RuntimeError(f"Existing asset changed after backup: {name}")
+              shutil.copyfile(Path("verified-artifacts") / name, stage_dir / staged[name])
+
+          gh("release", "upload", tag, *(str(stage_dir / staged[name]) for name in names))
+          uploaded = assets()
+          new_ids = {}
+          for name in names:
+              asset = uploaded[staged[name]]
+              if asset["state"] != "uploaded" or asset["digest"] != digest(Path("verified-artifacts") / name):
+                  raise RuntimeError(f"Staged asset verification failed: {name}")
+              if uploaded[name]["id"] != old_ids[name]:
+                  raise RuntimeError(f"Existing asset changed during staging: {name}")
+              new_ids[name] = asset["id"]
+
+          renamed = []
+          try:
+              for name in names:
+                  rename(old_ids[name], f"previous-{suffix}-{name}")
+                  renamed.append((old_ids[name], name))
+                  rename(new_ids[name], name)
+                  renamed.append((new_ids[name], staged[name]))
+              final = assets()
+              if any(final[name]["id"] != new_ids[name] for name in names):
+                  raise RuntimeError("Release assets did not switch to the verified files.")
+          except Exception:
+              for asset_id, prior_name in reversed(renamed):
+                  try:
+                      rename(asset_id, prior_name)
+                  except subprocess.CalledProcessError:
+                      print(f"Could not restore asset {asset_id} as {prior_name}", flush=True)
+              raise
+
+          for asset_id in old_ids.values():
+              gh("api", "-X", "DELETE", f"repos/{repo}/releases/assets/{asset_id}")
+          print("Updated the two Mac ZIPs and SHA256SUMS.txt.")
+
+          PYTHON
