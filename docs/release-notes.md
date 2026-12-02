@@ -1,5 +1,11 @@
 # PigPigMe v0.2.0 预览版
 
+## 更新内容
+
+- macOS 主窗口右上角可检查并下载更新。打开新版后会显示本次更新的改动。
+
+## 下载与安装
+
 面向每位用户自行配置的干净下载包：
 
 - Windows 10/11 x64：PigPigMe-win-x64.zip，自带 .NET 10 LTS 运行时。解压后运行 PigPigMe/PigPigMe.exe；QOJ 登录需要 WebView2 Runtime。
