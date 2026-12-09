@@ -345,7 +345,6 @@ internal sealed partial class WorkspaceWindow
         var now = DateTimeOffset.Now;
         var vp = data.Contests.Where(c => c.WantVp && data.IsCurrent(c)).ToList();
         var problems = data.Upsolves.Where(data.IsCurrent).ToList();
-        trainingLinks[1].Content = $"补题清单  {vp.Count + problems.Count}";
         var pending = $"{vp.Count(c => !c.VpDone)} 场待 VP · {problems.Count(p => p.State != PracticeState.Done)} 道待补题";
         ToolTip.SetTip(trainingLinks[1], pending);
         AutomationProperties.SetHelpText(trainingLinks[1], pending);
@@ -361,6 +360,7 @@ internal sealed partial class WorkspaceWindow
         foreach (var plan in plans.OrderByDescending(p => p.Pin).ThenBy(p => p.Done).ThenBy(p => p.Planned))
             practice.Children.Add(plan.View);
 
+        trainingLinks[1].Content = $"补题清单  {practice.Children.Count}";
         if (practice.Children.Count == 0) practice.Children.Add(Text("没有匹配的补题或 VP 计划。", true));
     }
 
