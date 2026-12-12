@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 
 namespace PigPigMe.Desktop;
 
@@ -18,7 +19,7 @@ internal static class MacWindow
         SetActivationPolicy(application, Selector("setActivationPolicy:"), visible ? regular : accessory);
     }
 
-    internal static void ConfigureSpaces(Window window, bool allSpaces)
+    internal static void ConfigureSpaces(TopLevel window, bool allSpaces)
     {
         if (GetHandle(window) is not { } handle) return;
 
@@ -38,6 +39,30 @@ internal static class MacWindow
             behavior = (behavior & ~(primary | auxiliary)) | canJoinAllApplications;
 
         WriteCollectionBehavior(handle, Selector("setCollectionBehavior:"), behavior);
+    }
+
+    internal static void AttachPopup(Window owner, PopupRoot popup)
+    {
+        if (GetHandle(owner) is not { } parent || GetHandle(popup) is not { } child) return;
+        // A separately ordered popup may land outside another app's full-screen Space.
+        const nint above = 1; // NSWindowAbove
+        AddChildWindow(parent, Selector("addChildWindow:ordered:"), child, above);
+    }
+
+    internal static void DetachPopup(Window owner, PopupRoot popup)
+    {
+        if (GetHandle(owner) is not { } parent || GetHandle(popup) is not { } child) return;
+        if (ReadObject(child, Selector("parentWindow")) == parent)
+            SetObject(parent, Selector("removeChildWindow:"), child);
+    }
+
+    internal static void ClearPopupBackground(PopupRoot popup)
+    {
+        if (GetHandle(popup) is not { } window) return;
+        // The native popup can report no transparency support and retain its system background.
+        var clear = ReadObject(Class("NSColor"), Selector("clearColor"));
+        SetBool(window, Selector("setOpaque:"), false);
+        SetObject(window, Selector("setBackgroundColor:"), clear);
     }
 
     // AppKit keeps these coordinates in desktop points across displays with different scales.
@@ -60,7 +85,7 @@ internal static class MacWindow
         finally { window.ShowActivated = previous; }
     }
 
-    internal static IntPtr? GetHandle(Window window) =>
+    internal static IntPtr? GetHandle(TopLevel window) =>
         OperatingSystem.IsMacOS() &&
         window.TryGetPlatformHandle() is { HandleDescriptor: "NSWindow", Handle: var handle } &&
         handle != IntPtr.Zero ? handle : null;
@@ -77,6 +102,15 @@ internal static class MacWindow
     [DllImport(ObjC, EntryPoint = "objc_msgSend")]
     [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool SetActivationPolicy(IntPtr application, IntPtr selector, nint policy);
+
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static extern void SetObject(IntPtr receiver, IntPtr selector, IntPtr value);
+
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static extern void SetBool(IntPtr receiver, IntPtr selector, [MarshalAs(UnmanagedType.I1)] bool value);
+
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static extern void AddChildWindow(IntPtr parent, IntPtr selector, IntPtr child, nint order);
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly struct NativePoint(double x, double y)
