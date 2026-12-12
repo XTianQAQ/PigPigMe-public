@@ -150,7 +150,7 @@ internal sealed class SettingsToolsForm : PinnableForm
         var page = Body();
         page.Controls.Add(new Label
         {
-            Text = "素材放进对应的动作文件夹后，点击重新加载即可生效。",
+            Text = "把 GIF、PNG 等图片放进对应的动作文件夹，点击重新加载。\n未设置动作图片时沿用主要待机图。",
             AutoSize = true, Tag = "muted", Font = AppTheme.Body, Margin = new Padding(4, 0, 4, 14)
         });
         page.Controls.Add(Button("打开互动素材文件夹", open));

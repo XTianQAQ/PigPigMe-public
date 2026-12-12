@@ -17,7 +17,6 @@ internal static class WindowsUpdateInstaller
     private const string Plan = "release.json";
     private const string Payload = "PigPigMe";
     private const string Worker = "selection-worker";
-    private const string SampleGuide = "互动素材/说明.txt";
     private static readonly Regex ResourceCulture = new(@"^[a-z]{2,3}(?:-[a-z]{2,8})*\z",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -35,7 +34,7 @@ internal static class WindowsUpdateInstaller
         using (var archive = ZipFile.OpenRead(zip)) Extract(archive, payload, token);
         File.Delete(zip);
         foreach (var relative in new[] { Executable, "PigPigMe.dll", "PigPigMe.Core.dll", "hostfxr.dll",
-            "assets/pig/pet.json", $"{Worker}/PigPigMe.SelectionWorker.exe" })
+            "assets/pig/pet.json", "assets/pig/idle.png", $"{Worker}/PigPigMe.SelectionWorker.exe" })
             if (!File.Exists(SafePath(payload, relative))) throw new InvalidDataException("更新包缺少 " + relative);
         var version = FileVersionInfo.GetVersionInfo(Path.Combine(payload, Executable)).ProductVersion?.Split('+')[0];
         if (!WindowsUpdateClient.MatchesVersion(release.Tag, version)) throw new InvalidDataException("更新包里的程序版本与 GitHub 发布标签不符。");
@@ -60,7 +59,8 @@ internal static class WindowsUpdateInstaller
             var destination = SafePath(payload, relative);
             if (path.EndsWith('/') && entry.Length == 0) continue;
             if (!seen.Add(relative)) throw new InvalidDataException("更新包包含重复文件。");
-            if (relative.Equals(SampleGuide, StringComparison.OrdinalIgnoreCase)) continue;
+            // The interaction directory belongs to the user after the first extraction.
+            if (relative.StartsWith("互动素材/", StringComparison.OrdinalIgnoreCase)) continue;
             if (!IsProgramFile(relative)) throw new InvalidDataException("更新包包含非程序文件：" + relative);
             total = checked(total + entry.Length);
             if (total > 1024L * 1024 * 1024) throw new InvalidDataException("解压后的更新包过大。");

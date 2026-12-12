@@ -13,6 +13,15 @@
   <ItemGroup><ProjectReference Include="..\PigPigMe.Core\PigPigMe.Core.csproj" /></ItemGroup>
   <ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" /></ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="PigPigMe.Windows.Checks" /></ItemGroup>
-  <ItemGroup><Content Include="..\..\assets\pig\**\*"><Link>assets\pig\%(RecursiveDir)%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></Content></ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\assets\windows\互动素材\待机状态\主要待机.png" Link="assets\pig\idle.png"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\windows\pet.json" Link="assets\pig\pet.json"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Only a clean release seeds interaction folders. Local builds preserve user edits and deletions. -->
+    <Content Include="..\..\assets\windows\互动素材\**\*.png;..\..\assets\windows\互动素材\**\*.gif"
+             Condition="'$(IncludeDefaultInteractions)' == 'true'"
+             Link="互动素材\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="Always" />
+  </ItemGroup>
   <ItemGroup><Content Include="..\..\docs\互动素材说明.txt"><Link>互动素材\说明.txt</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></Content></ItemGroup>
 </Project>

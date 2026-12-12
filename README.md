@@ -76,7 +76,9 @@ Windows 操作详见 [使用说明](使用说明.txt)，Mac 操作及当前差�
 ./build-macos.ps1 -Runtime osx-x64
 ```
 
-默认小猪的可编辑矢量参考见 [pig.svg](assets/original-source/pig.svg)，生成脚本为 [generate-original-assets.py](tools/generate-original-assets.py)。素材生成使用 Pillow 11.3.0；普通使用和应用构建不需要 Python 绘图库。
+Windows 版默认带有 5 个动作文件夹、12 份 GIF 和 PNG。右键小猪打开「设置与工具 → 互动素材」，可打开文件夹并重新加载。应用内更新保留用户的替换、添加和删除。手动升级请勿覆盖自己的 `互动素材` 和 `user-data`。
+
+其他平台默认小猪的可编辑矢量参考见 [pig.svg](assets/original-source/pig.svg)，生成脚本为 [generate-original-assets.py](tools/generate-original-assets.py)。素材生成使用 Pillow 11.3.0；普通使用和应用构建不需要 Python 绘图库。
 
 发布前执行源码、历史和包内容检查，详见 [发布流程](docs/releasing.md)。请勿将本机 `dist`、`user-data`、诊断、个人备份或素材原始备份加入 Git。
 
@@ -84,6 +86,6 @@ Windows 操作详见 [使用说明](使用说明.txt)，Mac 操作及当前差�
 
 ## 代码与素材许可
 
-程序代码和公开版的原创默认小猪素材采用 [MIT 许可证](LICENSE)。默认素材通过仓库中的确定性绘图脚本生成，不使用私人收藏的第三方表情。
+程序代码和公开版的原创默认小猪素材采用 [MIT 许可证](LICENSE)。Windows 版随附的互动图片及主要待机图由各自权利人保留权利，不纳入代码的 MIT 许可。
 
-第三方软件依赖仍遵循各自许可证。旧版私人原型使用的第三方表情及衍生图标不属于公开仓库或分发包，MIT 声明不适用于这些旧素材。说明见 [第三方声明](THIRD_PARTY_NOTICES.md)。
+第三方软件依赖仍遵循各自许可证。说明见 [第三方声明](THIRD_PARTY_NOTICES.md)。

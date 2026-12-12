@@ -40,7 +40,7 @@ $project = Join-Path $PSScriptRoot 'src/PigPigMe.Windows/PigPigMe.Windows.csproj
 $worker = Join-Path $PSScriptRoot 'src/PigPigMe.SelectionWorker/PigPigMe.SelectionWorker.csproj'
 $versionProperty = '-p:Version=' + $Version
 $properties = @('-p:DebugType=None', '-p:DebugSymbols=false', '-p:PublishTrimmed=false', '-p:PublishSingleFile=false', $versionProperty)
-Invoke-ProjectDotNet publish $project -c Release -r $Runtime --self-contained true -o $payload @properties --verbosity minimal
+Invoke-ProjectDotNet publish $project -c Release -r $Runtime --self-contained true -o $payload -p:IncludeDefaultInteractions=true @properties --verbosity minimal
 Invoke-ProjectDotNet publish $worker -c Release -r $Runtime --self-contained true -o (Join-Path $payload 'selection-worker') @properties --verbosity minimal
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '使用说明.txt') -Destination (Join-Path $payload '使用说明.txt')
 

@@ -13,7 +13,10 @@ internal static partial class Program
         store.Save(new TrainingData { Accounts = new() { [JudgePlatform.Qoj] = "fixture-user" } });
         var trainingData = File.ReadAllBytes(store.Pathname);
         var packFolder = Path.Combine(AppContext.BaseDirectory, "assets", "pig");
-        var pack = PetPack.Load(Path.Combine(packFolder, "pet.json"));
+        var pack = PetPack.Load(Path.Combine(packFolder, "pet.json"), requireJudgeActions: false);
+        Require(pack.Actions.All(action => action.Id is not ("ac" or "wa" or "tle" or "re")
+                && action.File == "idle.png") && File.Exists(Path.Combine(packFolder, "idle.png")),
+            "Windows defaults to a single idle image without judge reactions");
         using var pet = new PetWindow(pack, packFolder, folder, smokeTest: true, inspection: true);
         _ = pet.Handle;
         var menu = Field<ContextMenuStrip>(pet, "menu");

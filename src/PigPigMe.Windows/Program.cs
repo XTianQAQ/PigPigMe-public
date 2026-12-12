@@ -67,7 +67,7 @@ internal static class Program
         try
         {
             var packFolder = Path.Combine(root, "assets", "pig");
-            var pack = PetPack.Load(Path.Combine(packFolder, "pet.json"));
+            var pack = PetPack.Load(Path.Combine(packFolder, "pet.json"), requireJudgeActions: false);
             foreach (var action in pack.Actions)
                 if (!File.Exists(PetPack.ResolveAsset(packFolder, action.File)))
                     throw new FileNotFoundException("缺少小猪素材：" + action.File);

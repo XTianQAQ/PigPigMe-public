@@ -18,7 +18,7 @@ internal static partial class Program
         const Keys occupied = Keys.Control | Keys.Shift | Keys.F10;
         const Keys unwritable = Keys.Control | Keys.Shift | Keys.F11;
         var packFolder = Path.Combine(AppContext.BaseDirectory, "assets", "pig");
-        var pack = PetPack.Load(Path.Combine(packFolder, "pet.json"));
+        var pack = PetPack.Load(Path.Combine(packFolder, "pet.json"), requireJudgeActions: false);
         using var probe = new Form();
         const int probeId = 1;
         try

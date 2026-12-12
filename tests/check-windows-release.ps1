@@ -26,6 +26,16 @@ foreach ($name in @('PigPigMe.runtimeconfig.json', 'selection-worker/PigPigMe.Se
     Check (!($config.runtimeOptions.includedFrameworks | Where-Object { [Version]$_.version -lt [Version]'10.0' })) "Bundled runtimes use the supported .NET 10 LTS baseline: $name"
     Check ($frameworks -contains 'Microsoft.NETCore.App' -and $frameworks -contains 'Microsoft.WindowsDesktop.App' -and !$config.runtimeOptions.framework -and !$config.runtimeOptions.frameworks) "Runtime is included rather than required on the user machine: $name"
 }
+$defaults = Join-Path $PSScriptRoot '../assets/windows/互动素材'
+$installed = Join-Path $payload '互动素材'
+$images = @(Get-ChildItem -LiteralPath $defaults -File -Recurse)
+Check ($images.Count -eq 12 -and @(Get-ChildItem -LiteralPath $installed -File -Recurse).Count -eq 13) 'Only the 12 reviewed images and guide seed the interaction folders'
+foreach ($image in $images) {
+    $relative = [IO.Path]::GetRelativePath($defaults, $image.FullName)
+    Check ($image.Extension -in '.gif','.png' -and (Get-FileHash -LiteralPath $image.FullName).Hash -eq (Get-FileHash -LiteralPath (Join-Path $installed $relative)).Hash) "Default image matches source: $relative"
+}
+Check ((Get-FileHash -LiteralPath (Join-Path $installed '待机状态/主要待机.png')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $payload 'assets/pig/idle.png')).Hash) 'Fallback matches the primary idle image'
+Check (@(Get-ChildItem -LiteralPath (Join-Path $payload 'assets/pig') -File -Recurse).Count -eq 2) 'No legacy expression images in the built-in pack'
 $pack = Get-Content -LiteralPath (Join-Path $payload 'assets/pig/pet.json') -Raw | ConvertFrom-Json
 foreach ($action in $pack.actions) {
     $assetRoot = [IO.Path]::GetFullPath((Join-Path $payload 'assets/pig'))

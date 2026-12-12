@@ -71,6 +71,8 @@ internal static partial class Program
             WriteEntry(archive, "PigPigMe/PigPigMe.exe", "new version");
             WriteEntry(archive, "PigPigMe/PigPigMe.Core.dll", "new library");
             WriteEntry(archive, "PigPigMe/互动素材/说明.txt", "shipped guide");
+            WriteEntry(archive, "PigPigMe/互动素材/待机状态/主要待机.png", "default");
+            WriteEntry(archive, "PigPigMe/互动素材/点击/default.gif", "default");
         }
         memory.Position = 0;
         using (var archive = new ZipArchive(memory, ZipArchiveMode.Read, leaveOpen: true))

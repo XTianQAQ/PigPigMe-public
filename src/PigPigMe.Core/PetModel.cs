@@ -23,7 +23,9 @@ public sealed class PetPack
     public string Name { get; set; } = "猪猪";
     public List<PetAction> Actions { get; set; } = [];
 
-    public static PetPack Load(string path)
+    public static PetPack Load(string path) => Load(path, requireJudgeActions: true);
+
+    public static PetPack Load(string path, bool requireJudgeActions)
     {
         var pack = JsonSerializer.Deserialize<PetPack>(File.ReadAllText(path), JsonOptions)
             ?? throw new InvalidDataException("素材配置为空。");
@@ -31,7 +33,9 @@ public sealed class PetPack
         if (pack.Actions.Any(a => string.IsNullOrWhiteSpace(a.Id)) ||
             pack.Actions.Select(a => a.Id).Distinct(StringComparer.Ordinal).Count() != pack.Actions.Count)
             throw new InvalidDataException("动作名称为空或重复。");
-        foreach (var required in new[] { "idle", "walk", "sleep", "read", "drag", "happy", "grumpy", "spin", "ac", "wa", "tle", "re" })
+        string[] requiredActions = ["idle", "walk", "sleep", "read", "drag", "happy", "grumpy", "spin"];
+        if (requireJudgeActions) requiredActions = [.. requiredActions, "ac", "wa", "tle", "re"];
+        foreach (var required in requiredActions)
             if (!pack.Actions.Any(a => a.Id == required)) throw new InvalidDataException("缺少动作：" + required);
         foreach (var action in pack.Actions)
         {

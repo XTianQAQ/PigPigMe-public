@@ -97,7 +97,6 @@ internal sealed class PetWindow : Form
         engine = new PetEngine(pack, DateTimeOffset.UtcNow);
         features = new FeatureHost(new FeatureContext(events, engine, () => DateTimeOffset.UtcNow));
         features.Register("interaction", () => new InteractionFeature());
-        features.Register("judge-reactions", () => new JudgeReactionFeature());
         features.Register("todo", () => todo = new TodoFeature(() => new Point(Left, Top)));
         features.Register("training", () => training = new TrainingFeature(dataFolder, () => new Point(Left, Top),
             () => ShowSettingsTools(SettingsToolsPage.Accounts)));
@@ -365,14 +364,6 @@ internal sealed class PetWindow : Form
     // Retained for a future release; currently not called by BuildMenu.
     private void AddDeferredToolMenus(ToolStripMenuItem tools)
     {
-        var previews = new ToolStripMenuItem("测评反应预览");
-        foreach (var (code, label) in new[] { ("AC", "AC · 给你点赞"), ("WA", "WA · 猪猪疑惑"), ("TLE", "TLE · 急急急"), ("RE", "RE · 猪猪晕倒") })
-            previews.DropDownItems.Add(label, null, (_, _) =>
-            {
-                features.Enable("judge-reactions");
-                events.Publish(new PetEvent("judge.result", code));
-            });
-        tools.DropDownItems.Add(previews);
         var sizeMenu = new ToolStripMenuItem("小猪大小");
         foreach (var (value, label) in new[] { (128, "小小猪"), (168, "普通猪"), (224, "大猪猪") })
             sizeMenu.DropDownItems.Add(label, null, (_, _) => SetPetSize(value));
@@ -416,13 +407,14 @@ internal sealed class PetWindow : Form
         if (action.Motion == "walk") direction = random.Next(2) == 0 ? -1 : 1;
         if (suspended) return;
         asset = null; customAsset = false;
-        while ((action.Id == "idle" ? idleAppearances.File : interactionImages.Choose(action.Id)) is { } customFile)
+        while ((action.Id == "idle" ? idleAppearances.File :
+            interactionImages.Choose(action.Id) ?? interactionImages.IdleImages().Primary) is { } customFile)
         {
             try { asset = cache.Get(customFile); customAsset = true; break; }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
             {
                 interactionImages.Reject(customFile);
-                if (action.Id == "idle") idleAppearances.Configure(interactionImages.IdleImages(), lifetime.Elapsed);
+                if (action.Id == "idle" || customFile == idleAppearances.File) idleAppearances.Configure(interactionImages.IdleImages(), lifetime.Elapsed);
             }
         }
         asset ??= cache.Get(PetPack.ResolveAsset(packFolder, action.File));
@@ -449,7 +441,7 @@ internal sealed class PetWindow : Form
             idleAppearances.Configure(interactionImages.IdleImages(), lifetime.Elapsed);
             asset = null; cache.Trim();
             ApplyAction(engine.Current);
-            ShowBubble($"已加载 {interactionImages.Count} 张互动素材。\n空文件夹继续使用原有动作。", 5500);
+            ShowBubble($"已加载 {interactionImages.Count} 张互动素材。\n未设置的动作沿用主要待机图。", 5500);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         { ShowBubble("互动素材未能加载，请检查文件夹是否可读。", 5000); }
@@ -545,7 +537,7 @@ internal sealed class PetWindow : Form
             if (step != smokeStep)
             {
                 smokeStep = step;
-                var actions = new[] { "idle", "happy", "spin", "walk", "ac", "wa", "tle", "re", "sleep", "read", "grumpy" };
+                var actions = new[] { "idle", "happy", "spin", "walk", "sleep", "read", "grumpy" };
                 engine.SetMode(PetMode.Stay, DateTimeOffset.UtcNow);
                 engine.React(actions[step % actions.Length], DateTimeOffset.UtcNow);
                 smokeSamples.Add(Metrics());
