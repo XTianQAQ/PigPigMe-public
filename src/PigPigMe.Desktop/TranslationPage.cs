@@ -155,7 +155,7 @@ internal sealed partial class WorkspaceWindow
         }
         catch (Exception) when (!token.IsCancellationRequested)
         {
-            ShowScreenshotTranslationResult();
+            ShowPage(2);
             throw;
         }
         finally
@@ -169,17 +169,8 @@ internal sealed partial class WorkspaceWindow
         token.ThrowIfCancellationRequested();
         if (captured == null) return;
 
-        ShowScreenshotTranslationResult();
+        ShowPage(2);
         await TranslateAsync(new TranslationInput("", captured));
-    }
-
-    private void ShowScreenshotTranslationResult()
-    {
-        MacWindow.ConfigureSpaces(this, allSpaces: false);
-        SelectPage(2);
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        Show();
-        Activate();
     }
 
     private Control BuildScreenshotHotkeySettings()

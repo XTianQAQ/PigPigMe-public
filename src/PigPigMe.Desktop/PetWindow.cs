@@ -145,7 +145,7 @@ internal sealed class PetWindow : Window
     private WorkspaceWindow OpenWorkspace(int page)
     {
         var window = GetWorkspace();
-        window.SelectPage(page); window.Show(); window.Activate();
+        window.ShowPage(page);
         return window;
     }
 

@@ -87,10 +87,10 @@ internal sealed partial class WorkspaceWindow : Window
         trainingRefreshTimer.Tick += async (_, _) => await RefreshTrainingWhenVisible();
         Opened += (_, _) =>
         {
-            MacWindow.SetDockIconVisible(true);
             UpdateTrainingRefresh();
             if (updateButton != null) _ = InitializeUpdates();
         };
+        if (OperatingSystem.IsMacOS()) Deactivated += (_, _) => Topmost = false;
         Closed += (_, _) =>
         {
             MacWindow.SetDockIconVisible(false);
@@ -103,7 +103,14 @@ internal sealed partial class WorkspaceWindow : Window
                 bitmap.Render(this); bitmap.Save(path);
             }, TimeSpan.FromSeconds(1));
     }
-    public void SelectPage(int page)
+
+    internal void ShowPage(int page)
+    {
+        SelectPage(page);
+        MacWindow.ShowOnCurrentSpace(this);
+    }
+
+    private void SelectPage(int page)
     {
         if ((uint)page >= (uint)pages.Length) page = 0;
         if (selectedPage == page) return;
