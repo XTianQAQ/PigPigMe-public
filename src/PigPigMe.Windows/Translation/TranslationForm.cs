@@ -32,12 +32,12 @@ internal sealed class TranslationForm : PinnableForm
     public event Action? SettingsRequested;
     public event Action? CancelRequested;
     public bool IsRunning { get; private set; }
-    public TranslationInput Input => new(input.Text, png) { SourceLanguage = sourceLanguage.SelectedIndex == 0 ? null : sourceLanguage.Text };
+    public TranslationInput Input => new(input.Text, png) { SourceLanguage = sourceLanguage.Text };
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string TargetLanguage
     {
         get => targetLanguage.Text;
-        set => TranslationLanguages.SelectTarget(targetLanguage, value);
+        set => targetLanguage.SelectedIndex = targetLanguage.Items.IndexOf(TranslationLanguages.NormalizeTarget(value));
     }
 
     public TranslationForm(Point anchor, bool pinned = true, string? defaultTargetLanguage = null)
@@ -48,11 +48,10 @@ internal sealed class TranslationForm : PinnableForm
         var work = Screen.FromPoint(anchor).WorkingArea;
         Location = new Point(Math.Clamp(anchor.X - Width - 16, work.Left, Math.Max(work.Left, work.Right - Width)),
             Math.Clamp(anchor.Y - Height / 2, work.Top, Math.Max(work.Top, work.Bottom - Height)));
-        sourceLanguage.Items.Add(TranslationLanguages.AutoDetect);
-        sourceLanguage.Items.AddRange(TranslationLanguages.Common);
-        sourceLanguage.SelectedIndex = 0;
-        targetLanguage.Items.AddRange(TranslationLanguages.Common);
-        TranslationLanguages.SelectTarget(targetLanguage, defaultTargetLanguage);
+        sourceLanguage.Items.AddRange(TranslationLanguages.Supported);
+        sourceLanguage.SelectedIndex = sourceLanguage.Items.IndexOf(TranslationLanguages.DefaultSource);
+        targetLanguage.Items.AddRange(TranslationLanguages.Supported);
+        TargetLanguage = defaultTargetLanguage ?? TranslationOptions.DefaultTargetLanguage;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8, Padding = new Padding(24, 16, 24, 12) };
         foreach (var height in new[] { 72, 52, 28, 140, 60 }) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));

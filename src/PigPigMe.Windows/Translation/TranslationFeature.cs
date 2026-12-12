@@ -26,7 +26,19 @@ internal sealed class TranslationFeature(string folder, Func<Point> anchor, Acti
         using var settings = new ApiSettingsForm(store); settingsForm = settings;
         var saved = settings.ShowDialog() == DialogResult.OK;
         settingsForm = null;
-        if (saved && form is { IsDisposed: false, IsRunning: false } window)
+        if (saved) ApplyTargetChange(previousTarget);
+    }
+
+    internal ApiSettingsPanel CreateSettingsPanel()
+    {
+        var panel = new ApiSettingsPanel(store, embedded: true);
+        panel.Saved += ApplyTargetChange;
+        return panel;
+    }
+
+    private void ApplyTargetChange(string previousTarget)
+    {
+        if (form is { IsDisposed: false, IsRunning: false } window)
         {
             var target = store.LoadOptions().TargetLanguage;
             if (target != previousTarget) window.TargetLanguage = target;

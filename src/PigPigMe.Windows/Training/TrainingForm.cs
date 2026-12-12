@@ -6,6 +6,10 @@ namespace PigPigMe.Windows.Training;
 
 internal sealed class TrainingForm : PinnableForm
 {
+    private const int AccountsPage = 3;
+    private readonly Panel accountHome = new() { Dock = DockStyle.Fill };
+    private readonly AppScrollPanel accountEditor = new() { Padding = new Padding(0, 8, 0, 0), AccessibleName = "账号与同步", Dock = DockStyle.Fill };
+    internal event Action? AccountsRequested;
     private const int SubmissionPageSize = 100;
     private static readonly TimeSpan BeijingOffset = TimeSpan.FromHours(8);
     private readonly TrainingStore store;
@@ -41,6 +45,8 @@ internal sealed class TrainingForm : PinnableForm
     private readonly AppButton more = new() { Text = "更多 ···", Quiet = true };
     private readonly AppButton vpAction = new() { Text = "加入补题清单" };
     private readonly AppButton completeAction = new() { Text = "标为完成" };
+    private readonly AppButton undoRemoval = new() { Text = "撤销移除", Enabled = false };
+    private PracticeRemoval? lastRemoval;
     private readonly List<ContextMenuStrip> menus = [];
     private readonly Dictionary<JudgePlatform, TextBox> accountBoxes = [];
     private readonly ReadingTextBox syncDetails = new() { ReadOnly = true, ScrollBars = RichTextBoxScrollBars.None, BorderStyle = BorderStyle.None, DetectUrls = false, Dock = DockStyle.Fill, AccessibleName = "各平台同步状态" };
@@ -58,18 +64,19 @@ internal sealed class TrainingForm : PinnableForm
         Location = new Point(Math.Clamp(anchor.X - Width, work.Left, Math.Max(work.Left, work.Right - Width)),
             Math.Clamp(anchor.Y - Height / 2, work.Top, Math.Max(work.Top, work.Bottom - Height)));
         PinChanged += value => { data.Pinned = value; Save(); };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(24, 16, 24, 8) };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(24, 12, 24, 8) };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        header.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var heading = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
-        heading.RowStyles.Add(new RowStyle(SizeType.Absolute, 56)); heading.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        heading.RowStyles.Add(new RowStyle(SizeType.Percent, 66)); heading.RowStyles.Add(new RowStyle(SizeType.Percent, 34));
         summary.Tag = "muted"; summary.Font = AppTheme.Small; summary.Margin = Padding.Empty;
         heading.Controls.Add(new Label { Text = "比赛与补题", Font = AppTheme.Heading, Dock = DockStyle.Fill, Margin = Padding.Empty }, 0, 0);
         heading.Controls.Add(summary, 0, 1);
-        var globalActions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(0, 12, 0, 0), WrapContents = false };
+        var globalActions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(0, 8, 0, 0), WrapContents = false };
         globalActions.Controls.Add(sync); globalActions.Controls.Add(more);
         header.Controls.Add(heading, 0, 0); header.Controls.Add(globalActions, 1, 0);
         layout.Controls.Add(header, 0, 0); layout.Controls.Add(tabs, 0, 1); layout.Controls.Add(status, 0, 2);
@@ -79,7 +86,11 @@ internal sealed class TrainingForm : PinnableForm
         ContestTab(); UpsolveTab(); SubmissionTab(); AccountTab();
         var extra = new ContextMenuStrip(); menus.Add(extra);
         extra.Items.Add("提交记录", null, (_, _) => OpenPageAfterMenu(2));
-        extra.Items.Add("账号与同步", null, (_, _) => OpenPageAfterMenu(3));
+        extra.Items.Add("账号与同步", null, (_, _) =>
+        {
+            if (AccountsRequested is { } open) BeginInvoke(open);
+            else OpenPageAfterMenu(AccountsPage);
+        });
         AppTheme.Menu(extra);
         more.Click += (_, _) => extra.Show(more, new Point(0, more.Height));
         tabs.SelectionChanged += PlaceFilters; PlaceFilters();
@@ -104,8 +115,23 @@ internal sealed class TrainingForm : PinnableForm
         showDone.CheckedChanged += (_, _) => { pendingFilters.Add(1); RefreshSearchResults(); };
         refreshTimer.Tick += async (_, _) => { if (Visible && WindowState != FormWindowState.Minimized) await Synchronize(); };
         dayTimer.Tick += (_, _) => RefreshSubmissionDay();
-        Shown += async (_, _) => { dayTimer.Start(); if (!preview) { refreshTimer.Start(); if (Environment.GetCommandLineArgs().Contains("--qoj-login")) await AuthorizeQoj(); else await Synchronize(); } };
+        Shown += async (_, _) =>
+        {
+            dayTimer.Start();
+            if (preview) return;
+            refreshTimer.Start();
+            if (Environment.GetCommandLineArgs().Contains("--qoj-login")) await AuthorizeQoj();
+            else await Synchronize();
+        };
         RenderLists();
+    }
+
+    internal void MoveAccountEditor(Panel? host)
+    {
+        var destination = host ?? accountHome;
+        if (accountEditor.Parent == destination) return;
+        destination.Controls.Add(accountEditor);
+        accountEditor.BringToFront();
     }
 
     private static TrainingGrid Grid(string name) => new()
@@ -146,8 +172,8 @@ internal sealed class TrainingForm : PinnableForm
     { foreach (var (title, weight) in columns) grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = title, FillWeight = weight }); }
     private FlowLayoutPanel Tab(string title, TrainingGrid grid, Control? overview = null, Control? footerActions = null)
     {
-        var page = new Panel { Padding = new Padding(0, 8, 0, 0), AccessibleName = title }; tabs.AddPage(title, page);
-        var tools = new TableLayoutPanel { Dock = DockStyle.Top, Height = overview == null ? 60 : 54, ColumnCount = 2 };
+        var page = new Panel { Padding = new Padding(0, overview == null ? 8 : 4, 0, 0), AccessibleName = title }; tabs.AddPage(title, page);
+        var tools = new TableLayoutPanel { Dock = DockStyle.Top, Height = overview == null ? 60 : 50, ColumnCount = 2 };
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); tools.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false }; toolbar.Tag = actions;
@@ -156,7 +182,7 @@ internal sealed class TrainingForm : PinnableForm
         var list = new Panel { Dock = DockStyle.Fill }; list.Controls.Add(GridCard(grid));
         if (overview != null)
         {
-            list.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
+            list.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
             list.Controls.Add(overview);
         }
         var footer = new TableLayoutPanel
@@ -264,6 +290,7 @@ internal sealed class TrainingForm : PinnableForm
         completeAction.Text = planned != null ? planned.VpDone ? "撤销完成" : "完成 VP" : p?.State == PracticeState.Done ? "撤销完成" : "标为完成";
         completeAction.Enabled = !busy && (p != null || planned != null);
         completeAction.Visible = p != null || planned != null;
+        undoRemoval.Enabled = !busy && lastRemoval != null;
     }
     private void RemoveContest(TrainingContest? contest = null)
     {
@@ -273,15 +300,8 @@ internal sealed class TrainingForm : PinnableForm
     private void RemovePracticeEntry(object entry)
     {
         if (busy) return;
-        if (entry is TrainingContest c)
-        {
-            if (c.Custom) data.Contests.Remove(c);
-            else { data.IgnoredAutomatic.Add(data.AutomaticKey(c.Platform, "contest", c.Id)); c.WantVp = false; c.VpDone = false; c.VpAt = null; c.AutomaticVpFor = ""; c.PinOrder = 0; }
-        }
-        else if (entry is UpsolveItem p)
-        { data.IgnoredAutomatic.Add(data.AutomaticKey(p.Platform, "problem", p.ProblemKey)); data.Upsolves.Remove(p); }
-        else return;
-        Save();
+        if (PracticeRemoval.Remove(data, entry, Save) is not { } removal) return;
+        lastRemoval = removal;
         // Remove the affected native row, retaining the other cells and leaving
         // the unrelated submission history entirely untouched.
         upsolves.RemoveEntry(entry, EntryId);
@@ -292,6 +312,23 @@ internal sealed class TrainingForm : PinnableForm
             UpdateListHint(contests);
         }
         UpdateSummary(); UpdateListHint(upsolves); UpdateActionLabels();
+        status.Text = "已移除。可在补题清单点击“撤销移除”。";
+    }
+    private void UndoPracticeRemoval()
+    {
+        if (busy || lastRemoval is not { } removal) return;
+        if (!removal.Restore())
+        {
+            status.Text = "当前清单已有同一条目，或原比赛已移除，无法撤销。";
+            return;
+        }
+
+        lastRemoval = null;
+        if (removal.Entry is TrainingContest) RenderContests(true);
+        RenderPractice(true);
+        UpdateSummary();
+        UpdateActionLabels();
+        status.Text = "已撤销移除。";
     }
     private void SelectPractice(string id)
     { foreach (DataGridViewRow row in upsolves.Rows) if ((row.Tag as TrainingContest)?.Id == id) { upsolves.CurrentCell = row.Cells[0]; break; } }
@@ -323,6 +360,8 @@ internal sealed class TrainingForm : PinnableForm
         addMenu.Items.Add("待 VP 比赛", null, (_, _) => EditContest(null));
         addMenu.Items.Add("补题题目", null, (_, _) => EditProblem(null)); AppTheme.Menu(addMenu);
         add.Click += (_, _) => addMenu.Show(add, new Point(0, add.Height));
+        ((FlowLayoutPanel)bar.Tag!).Controls.Add(undoRemoval);
+        undoRemoval.Click += (_, _) => { try { UndoPracticeRemoval(); } catch (Exception e) { ShowError(e); } };
         editControls.Add(completeAction);
         completeAction.Click += (_, _) => { try { ToggleComplete(); } catch (Exception e) { ShowError(e); } };
         bar.Controls.Add(showDone);
@@ -331,18 +370,21 @@ internal sealed class TrainingForm : PinnableForm
     }
     private void SubmissionTab()
     {
-        submissions.PixelScrolling = false;
+        submissions.UseSystemScrollSteps = true;
         var overview = new AppSurface
         {
-            Dock = DockStyle.Top, Height = 166, Padding = new Padding(16, 8, 16, 8),
+            Dock = DockStyle.Top, Padding = new Padding(16, 4, 16, 4),
             DrawBorder = false, SurfaceColor = SubmissionHeatmap.PanelColor
         };
         overview.Controls.Add(submissionHeatmap);
-        overview.SizeChanged += (_, _) =>
+        void FitOverview()
         {
-            var height = Math.Clamp(submissionHeatmap.PreferredHeight(overview.DisplayRectangle.Width) + overview.Padding.Vertical, 148, 212);
+            var height = submissionHeatmap.PreferredHeight(overview.DisplayRectangle.Width) + overview.Padding.Vertical;
             if (overview.Height != height) overview.Height = height;
-        };
+        }
+        overview.SizeChanged += (_, _) => FitOverview();
+        submissionHeatmap.DpiChangedAfterParent += (_, _) => FitOverview();
+        FitOverview();
         submissionHeatmap.DateChanged += () => RenderSubmissions(false);
         Columns(submissions, ("时间", 135), ("题目", 300), ("结果", 100));
         var paging = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
@@ -365,7 +407,11 @@ internal sealed class TrainingForm : PinnableForm
     }
     private void AccountTab()
     {
-        var page = new AppScrollPanel { Padding = new Padding(0, 8, 0, 0), AccessibleName = "账号与同步" }; tabs.AddPage("账号与同步", page, false);
+        tabs.AddPage("账号与同步", accountHome, false);
+        var openSettings = new AppButton { Text = "打开 OJ 绑定", Dock = DockStyle.Top };
+        openSettings.Click += (_, _) => AccountsRequested?.Invoke();
+        accountHome.Controls.Add(openSettings);
+        MoveAccountEditor(null);
         var table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1 };
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         foreach (var height in new[] { 42, 34, 70 * Enum.GetValues<JudgePlatform>().Length, 52, 32, 30, 180 }) table.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
@@ -405,7 +451,7 @@ internal sealed class TrainingForm : PinnableForm
                 accountBoxes[JudgePlatform.Qoj].Text = accounts[JudgePlatform.Qoj];
                 Changed(); await Synchronize();
             }
-            catch (Exception e) { ShowError(e); }
+            catch (Exception e) { ShowError(e, accountEditor.FindForm()); }
         };
         table.Controls.Add(qojBinding, 0, 4);
         table.Controls.Add(new Label { Text = "同步详情", Dock = DockStyle.Fill, Tag = "muted", Font = AppTheme.Small }, 0, 5);
@@ -415,7 +461,7 @@ internal sealed class TrainingForm : PinnableForm
             var height = Math.Max(180, e.NewRectangle.Height + 36);
             if ((int)table.RowStyles[6].Height != height) table.RowStyles[6].Height = height;
         };
-        details.Controls.Add(syncDetails); table.Controls.Add(details, 0, 6); page.Content.Controls.Add(table);
+        details.Controls.Add(syncDetails); table.Controls.Add(details, 0, 6); accountEditor.Content.Controls.Add(table);
     }
     private static T? Selected<T>(DataGridView grid) where T : class => grid.CurrentRow?.Tag as T;
     private QojBrowserForm QojBrowser(string account)
@@ -436,17 +482,17 @@ internal sealed class TrainingForm : PinnableForm
         {
             var account = TrainingIdentity.Account(JudgePlatform.Qoj, accountBoxes[JudgePlatform.Qoj].Text);
             if (account.Length == 0) throw new ArgumentException("请先填写 QOJ 用户名。");
-            if (QojBrowser(account).ShowDialog(this) == DialogResult.OK)
+            if (QojBrowser(account).ShowDialog(accountEditor.FindForm() ?? this) == DialogResult.OK)
             {
                 if (data.Accounts.GetValueOrDefault(JudgePlatform.Qoj) != account)
                 { data.Coverage.Remove(JudgePlatform.Qoj); data.SubmissionSyncAt.Remove(JudgePlatform.Qoj); }
                 data.Accounts[JudgePlatform.Qoj] = account;
                 accountBoxes[JudgePlatform.Qoj].Text = account;
-                tabs.SelectedIndex = 3;
+                if (accountEditor.Parent == accountHome) tabs.SelectedIndex = AccountsPage;
                 Changed(); authorized = true;
             }
         }
-        catch (Exception error) { if (!disposed) ShowError(error); }
+        catch (Exception error) { if (!disposed) ShowError(error, accountEditor.FindForm()); }
         finally { if (!disposed) Busy(false); }
         if (authorized && !disposed) await Synchronize();
     }
@@ -569,7 +615,7 @@ internal sealed class TrainingForm : PinnableForm
         displayedSubmissionDate = date;
         var scope = date is { } selectedDate ? submissionsByDay[selectedDate] : submissionsByDay.SelectMany(day => day);
         submissionResults = searchQuery.Length == 0 ? scope.ToArray() :
-            scope.Where(s => Filter(s.Title, s.ProblemKey, s.Verdict, s.ShortVerdict(), TrainingIdentity.Name(s.Platform))).ToArray();
+            scope.Where(s => Filter(s.Title, s.ProblemKey, s.Verdict, SubmissionVerdict(s), TrainingIdentity.Name(s.Platform))).ToArray();
         RenderSubmissionPage(preservePosition);
     }
 
@@ -582,7 +628,7 @@ internal sealed class TrainingForm : PinnableForm
         var offset = submissionPage * SubmissionPageSize;
         foreach (var s in submissionResults.Skip(offset).Take(SubmissionPageSize))
         {
-            var i = submissions.Rows.Add(Time(s.Time), s.Title, s.ShortVerdict());
+            var i = submissions.Rows.Add(Time(s.Time), s.Title, SubmissionVerdict(s));
             submissions.Rows[i].Tag = s;
             submissions.Rows[i].Cells[1].ToolTipText = $"{s.Title}\n{TrainingIdentity.Name(s.Platform)} · {s.ProblemKey}";
             submissions.Rows[i].Cells[2].ToolTipText = s.Verdict;
@@ -596,6 +642,16 @@ internal sealed class TrainingForm : PinnableForm
         SetListHint(submissions, hasDay ? "当天暂无提交" : "还没有提交记录", hasDay ? "在热力图上选择其他日期，或点击“全部日期”。" : "先在“更多 → 账号与同步”绑定账号，再点击同步。");
     }
 
+    private static string SubmissionVerdict(JudgeSubmission submission) => submission.Accepted ? "AC" : submission.Verdict.Trim().ToUpperInvariant() switch
+    {
+        "WRONG_ANSWER" or "答案错误" => "WA",
+        "TIME_LIMIT_EXCEEDED" or "运行超时" or "时间超限" => "TLE",
+        "MEMORY_LIMIT_EXCEEDED" or "内存超限" => "MLE",
+        "COMPILATION_ERROR" or "编译错误" => "CE",
+        "RUNTIME_ERROR" or "运行错误" => "RE",
+        "" or "TESTING" or "PENDING" or "JUDGING" => "评测中",
+        _ => submission.Verdict
+    };
     private void SetListHint(TrainingGrid grid, string emptyTitle, string emptyHint)
     {
         grid.EmptyTitle = searchQuery.Length > 0 ? "没有匹配的内容" : emptyTitle;
@@ -619,7 +675,8 @@ internal sealed class TrainingForm : PinnableForm
     }
     private void Save() => store.Save(data);
     private void Changed(bool preservePosition = true) { Save(); RenderLists(preservePosition); }
-    private void ShowError(Exception error) { if (!disposed) { status.Text = error.Message; AppDialog.Show(error.Message, "比赛与补题", this); } }
+    private void ShowError(Exception error, Form? owner = null)
+    { if (!disposed) { status.Text = error.Message; AppDialog.Show(error.Message, "比赛与补题", owner ?? this); } }
     private void Open(string? url)
     {
         if (string.IsNullOrWhiteSpace(url)) return;
@@ -754,7 +811,19 @@ internal sealed class TrainingForm : PinnableForm
         if (response == DialogResult.Retry && dialog.ImportRequested && contest != null) { await ImportProblems(contest); return; }
         if (response != DialogResult.OK) return;
         var result = dialog.Result!;
-        if (contest is { WantVp: true } && !result.WantVp) data.IgnoredAutomatic.Add(data.AutomaticKey(contest.Platform, "contest", contest.Id));
+        if (contest is { WantVp: true } && !result.WantVp)
+        {
+            try
+            {
+                var removal = PracticeRemoval.RemoveVp(data, contest, Save, result);
+                if (removal == null) return;
+                lastRemoval = removal;
+                RenderLists();
+                status.Text = "已从补题清单移除。可点击“撤销移除”。";
+            }
+            catch (Exception error) { ShowError(error); }
+            return;
+        }
         if (contest != null) data.Contests[data.Contests.IndexOf(contest)] = result; else data.Contests.Add(result);
         Changed(); if (result.WantVp) { tabs.SelectedIndex = 1; SelectPractice(result.Id); }
     }

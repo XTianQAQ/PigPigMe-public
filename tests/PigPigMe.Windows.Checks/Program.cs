@@ -19,14 +19,25 @@ internal static partial class Program
         var folder = Path.Combine(scratch, Guid.NewGuid().ToString("N"));
         try
         {
+            if (args.Contains("--removal-only"))
+            {
+                RemovalChecks(Path.Combine(folder, "removal"));
+                UndoRemovalChecks(Path.Combine(folder, "undo-removal"));
+                Console.WriteLine($"{checks} practice removal Windows checks passed.");
+                return 0;
+            }
             TodoUiChecks(Path.Combine(folder, "todo"));
             if (args.Contains("--todo-only")) { Console.WriteLine($"{checks} todo Windows checks passed."); return 0; }
             SearchChecks(folder);
             SubmissionWallChecks(Path.Combine(folder, "submission-wall"));
             RemovalChecks(Path.Combine(folder, "removal"));
+            UndoRemovalChecks(Path.Combine(folder, "undo-removal"));
             TranslationLanguageChecks();
+            ScreenshotHotkeyChecks(Path.Combine(folder, "screenshot-hotkey"), args.FirstOrDefault());
+            SettingsToolsChecks(Path.Combine(folder, "settings-tools"), args.FirstOrDefault());
             ApiSettingsChecks(Path.Combine(folder, "translation-settings"));
             TranslationKeyChecks(Path.Combine(folder, "translation-keys"));
+            UpdateChecks(Path.Combine(folder, "updates"));
             RenderChecks(args.FirstOrDefault());
             HeatmapRenderChecks(args.FirstOrDefault());
             AcceptedPlatformsRenderChecks(args.FirstOrDefault());
@@ -67,6 +78,7 @@ internal static partial class Program
         var summary = Field<Label>(form, "summary").Text;
         Require(practice.Rows.Count == 3 && submissions.Rows.Count == 100 && Field<Label>(form, "submissionSummary").Text.Contains("1000 条"),
             "The full submission count is displayed with at most one page of native rows");
+        SubmissionScrollChecks(form, tabs, submissions);
         var submissionRow = submissions.Rows[0]; var contestRow = contests.Rows[0]; var practiceRow = practice.Rows[0];
         FooterChecks(form, tabs, contests, practice);
         tabs.SelectedIndex = 1;
@@ -97,6 +109,51 @@ internal static partial class Program
         Require(before.SequenceEqual(File.ReadAllBytes(store.Pathname)), "Search and preview never persist fixture changes");
         form.Dispose();
         Require(!timer.Enabled, "Disposing the window stops pending search work");
+    }
+
+    private static void SubmissionScrollChecks(TrainingForm form, TrainingTabs tabs, TrainingGrid submissions)
+    {
+        tabs.SelectedIndex = 2;
+        _ = submissions.Handle;
+        Call(submissions, "ApplyOffset");
+        var motion = Field<ScrollMotion>(submissions, "motion");
+        var animation = Field<System.Windows.Forms.Timer>(submissions, "animation");
+        var selected = submissions.CurrentCell;
+        var header = submissions.View.Controls.OfType<Panel>().Single(panel => panel.Dock == DockStyle.Top);
+        var headerBounds = header.Bounds;
+        var lines = SystemInformation.MouseWheelScrollLines;
+        var notch = SystemInformation.MouseWheelScrollDelta;
+        if (lines != 0)
+        {
+            var settings = new object[] { 0x1042u, 0u, false, 0u };
+            var readSetting = typeof(TrainingGrid).GetMethod("SystemParametersInfo", BindingFlags.Static | BindingFlags.NonPublic)!;
+            var animate = !(bool)readSetting.Invoke(null, settings)! || (bool)settings[2];
+            var expected = lines < 0 ? ((TrainingGridView)submissions.View).PageHeight : lines * submissions.ItemHeight;
+            Call(submissions, "OnMouseWheel", new MouseEventArgs(MouseButtons.None, 0, 0, 0, -notch / 4));
+            Require(motion.Target == Math.Min(motion.Maximum, expected / 4.0) && animation.Enabled == animate && motion.IsAnimating == animate,
+                "Submission wheel scrolling preserves the system scroll distance and animation preference");
+            if (animate)
+            {
+                motion.Advance(TimeSpan.FromMilliseconds(20));
+                Call(submissions, "ApplyOffset");
+                Require(motion.Position > 0 && motion.Position < motion.Target &&
+                    submissions.Top == -submissions.ColumnHeadersHeight - (int)Math.Round(motion.Position) % submissions.ItemHeight &&
+                    header.Bounds == headerBounds && submissions.CurrentCell == selected,
+                    "Submission animation draws a partial row while preserving the fixed header and selection");
+            }
+        }
+
+        var dragTarget = submissions.ItemHeight * 2 + 5;
+        Call(submissions.ScrollBar, "Request", dragTarget);
+        Require(!animation.Enabled && motion.Position == dragTarget && submissions.FirstDisplayedScrollingRowIndex == 2 &&
+            submissions.Top == -submissions.ColumnHeadersHeight - 5 && submissions.CurrentCell == selected,
+            "The scrollbar moves the submission list directly to the requested pixel");
+        Call(submissions, "OnMouseWheel", new MouseEventArgs(MouseButtons.None, 0, 0, 0, -notch));
+        Call(Field<AppButton>(form, "nextSubmissions"), "OnClick", EventArgs.Empty);
+        Require(!animation.Enabled && motion.Position == 0 && Field<int>(form, "submissionPage") == 1,
+            "Turning the page cancels the submission scroll and starts at the first row");
+        Call(Field<AppButton>(form, "previousSubmissions"), "OnClick", EventArgs.Empty);
+        tabs.SelectedIndex = 0;
     }
 
     private static void SubmissionWallChecks(string folder)
@@ -130,14 +187,16 @@ internal static partial class Program
         var totalAccepted = Field<AppButton>(tabs, "totalAccepted");
         var navigation = Field<FlowLayoutPanel>(tabs, "navigation");
         var wall = navigation.Controls.OfType<NavigationButton>().Single(button => button.Text == "提交墙");
+        var heatmap = Field<SubmissionHeatmap>(form, "submissionHeatmap");
+        var details = Field<TrainingGrid>(form, "submissions");
+        CheckSubmissionWallLayout(form, details, 4);
         form.Size = form.MinimumSize;
+        CheckSubmissionWallLayout(form, details, 1);
         navigation.PerformLayout();
         var todayBadge = todayAccepted.Parent!.Parent!;
         Require(wall.Right <= totalAccepted.Left && totalAccepted.Right <= todayBadge.Left && totalAccepted.TabIndex > wall.TabIndex &&
             navigation.ClientRectangle.Contains(todayBadge.Bounds),
             $"Total AC is reachable after the wall tab and fits before today's badge at minimum width ({wall.Bounds}/{wall.TabIndex}, {totalAccepted.Bounds}/{totalAccepted.TabIndex}, {todayBadge.Bounds} in {navigation.ClientRectangle})");
-        var heatmap = Field<SubmissionHeatmap>(form, "submissionHeatmap");
-        var details = Field<TrainingGrid>(form, "submissions");
         Require(heatmap.DescribeDay(older).Contains("AC 1 题  ·  1 次提交"), "A submission before Beijing midnight counts on the previous day");
         Require(heatmap.DescribeDay(newer).Contains("AC 2 题  ·  4 次提交"), "Daily AC counts deduplicate same-platform problems and isolate accounts");
         Require(heatmap.DescribeDay(older.AddDays(-1)).Contains("AC 0 题  ·  0 次提交") &&
@@ -246,17 +305,19 @@ internal static partial class Program
         Require(source.Top == target.Top && source.Right < target.Left && target.Right <= target.Parent!.ClientSize.Width &&
             source.Height >= source.MinimumSize.Height && target.Height >= target.MinimumSize.Height,
             "Both language selectors fit on one row at the minimum window size");
-        Require(form.Input.SourceLanguage == null && form.TargetLanguage == "日本語", "Translation defaults to source detection and honors an existing saved target");
-        Require(source.Items.Skip(1).SequenceEqual(target.Items) && !target.Items.Contains(TranslationLanguages.AutoDetect),
-            "Every offered target language can also be selected as the source");
-        source.SelectedIndex = source.Items.IndexOf("西班牙语");
-        target.SelectedIndex = target.Items.IndexOf("德语");
-        form.SetText("¿Dónde está la estación?");
-        Require(form.Input.SourceLanguage == "西班牙语" && form.TargetLanguage == "德语", "Text translation uses the window's selected language pair");
+        Require(form.Input.SourceLanguage == "英语" && form.TargetLanguage == "简体中文", "An unsupported saved target falls back to Simplified Chinese");
+        Require(source.Items.SequenceEqual(new[] { "简体中文", "英语", "俄语", "法语" }) && source.Items.SequenceEqual(target.Items),
+            "Both selectors offer exactly Simplified Chinese, English, Russian and French");
+        using var savedEnglish = new TranslationForm(Point.Empty, pinned: false, defaultTargetLanguage: "English");
+        Require(savedEnglish.TargetLanguage == "英语", "An existing English target is kept");
+        source.SelectedIndex = source.Items.IndexOf("俄语");
+        target.SelectedIndex = target.Items.IndexOf("法语");
+        form.SetText("Где вокзал?");
+        Require(form.Input.SourceLanguage == "俄语" && form.TargetLanguage == "法语", "Text translation uses the window's selected language pair");
         form.StartTranslation();
         Require(!source.Enabled && !target.Enabled, "Language choices are locked while translation is running");
-        form.Finish("完成", "Wo ist der Bahnhof?");
-        Require(source.Enabled && target.Enabled && form.TargetLanguage == "德语", "Finishing keeps the selected pair available for the next translation");
+        form.Finish("完成", "Où est la gare ?");
+        Require(source.Enabled && target.Enabled && form.TargetLanguage == "法语", "Finishing keeps the selected pair available for the next translation");
     }
 
     private static void TranslationKeyChecks(string folder)
@@ -306,7 +367,8 @@ internal static partial class Program
         form.Size = form.MinimumSize;
         form.PerformLayout();
 
-        var layout = form.Controls.OfType<TableLayoutPanel>().Single();
+        var panel = form.Controls.OfType<ApiSettingsPanel>().Single();
+        var layout = panel.Controls.OfType<TableLayoutPanel>().Single();
         var viewport = layout.Controls.OfType<AppScrollPanel>().Single();
         var fields = viewport.Content.Controls.OfType<TableLayoutPanel>().Single();
         var labels = fields.Controls.OfType<Label>().OrderBy(fields.GetRow).Select(label => label.Text);
@@ -316,24 +378,33 @@ internal static partial class Program
             rowHeights.Sum() <= viewport.ClientSize.Height,
             $"All four settings fields are shown at the minimum window size ({rowHeights.Sum()} in {viewport.ClientSize.Height})");
 
-        var model = Field<ComboBox>(form, "model");
-        Require(model.DropDownStyle == ComboBoxStyle.DropDown &&
-            model.Items.Cast<object>().Select(model.GetItemText).SequenceEqual(new[] { "deepseek-flash", "deepseek-v4-pro" }),
-            "The editable model list offers the two current official IDs without aliases");
-        Require(model.Text == "deepseek-flash", "First-time configuration starts with Flash");
-        model.SelectedIndex = 1;
-        Require(model.Text == "deepseek-v4-pro", "Selecting an official model uses the API ID");
-        model.Text = "custom-model-id";
-        Require(model.Text == "custom-model-id", "A custom model ID can still be entered");
+        var language = Field<AppSelect>(panel, "language");
+        Require(language.Items.SequenceEqual(new[] { "简体中文", "英语", "俄语", "法语" }) && language.Text == "简体中文",
+            "API settings offer the same four target languages and default to Simplified Chinese");
+        language.SelectedIndex = language.Items.IndexOf("俄语");
 
-        var address = Field<TextBox>(form, "address");
+        var model = Field<DeepSeekModelField>(panel, "model");
+        var modelInput = Field<TextBox>(model, "input");
+        var menu = Field<ContextMenuStrip>(model, "options");
+        var modelItems = menu.Items.OfType<ToolStripMenuItem>().ToArray();
+        Require(modelInput.BorderStyle == BorderStyle.None && !modelInput.ReadOnly && model.DrawBorder &&
+            menu.BackColor == AppTheme.Surface && model.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<AppButton>().Any() &&
+            modelItems.Select(item => item.Tag).SequenceEqual(new[] { "deepseek-flash", "deepseek-v4-pro" }),
+            "The editable model list offers the two current official IDs without aliases");
+        Require(model.Model == "deepseek-flash", "First-time configuration starts with Flash");
+        modelItems[1].PerformClick();
+        Require(model.Model == "deepseek-v4-pro", "Selecting an official model uses the API ID");
+        modelInput.Text = "custom-model-id";
+        Require(model.Model == "custom-model-id", "A custom model ID can still be entered");
+
+        var address = Field<TextBox>(panel, "address");
         address.Text = "HTTPS://API.DEEPSEEK.COM:443/";
-        Require(model.Text == "custom-model-id", "An equivalent address keeps the custom model");
+        Require(model.Model == "custom-model-id", "An equivalent address keeps the custom model");
         address.Text = "https://api.deepseek.com/v1";
-        Require(model.Text == "deepseek-flash", "Changing the API path resets the model to Flash");
-        model.SelectedIndex = 1;
+        Require(model.Model == "deepseek-flash", "Changing the API path resets the model to Flash");
+        modelItems[1].PerformClick();
         address.Text = "https://other.example.test/v1";
-        Require(model.Text == "deepseek-flash", "Changing the API host resets the model to Flash");
+        Require(model.Model == "deepseek-flash", "Changing the API host resets the model to Flash");
 
         var footer = layout.Controls.OfType<FlowLayoutPanel>().Single();
         var buttons = footer.Controls.OfType<AppButton>().OrderBy(button => button.Left).ToArray();
@@ -343,13 +414,16 @@ internal static partial class Program
             buttons.Select(button => button.TabIndex).SequenceEqual(Enumerable.Range(0, buttons.Length)),
             $"All settings actions fit at the minimum window size and tab from left to right ({string.Join(", ", buttons.Select(button => $"{button.TabIndex}:{button.Bounds}"))} in {footer.ClientRectangle})");
 
-        model.Text = "new-service-model";
-        Field<TextBox>(form, "key").Text = "fixture-new-service-key";
-        Call(form, "Save");
+        modelInput.Text = "new-service-model";
+        Field<TextBox>(panel, "key").Text = "fixture-new-service-key";
+        Call(panel, "Save");
         using var reopened = new ApiSettingsForm(store);
+        var reopenedPanel = reopened.Controls.OfType<ApiSettingsPanel>().Single();
         Require(store.LoadOptions().Model == "new-service-model" &&
-            Field<ComboBox>(reopened, "model").Text == "new-service-model",
+            Field<DeepSeekModelField>(reopenedPanel, "model").Model == "new-service-model",
             "An explicitly saved model survives reopening settings for the same address");
+        Require(store.LoadOptions().TargetLanguage == "俄语" && Field<AppSelect>(reopenedPanel, "language").Text == "俄语",
+            "A selected target language survives reopening settings");
     }
 
     private static void RenderChecks(string? artifacts)
@@ -367,6 +441,17 @@ internal static partial class Program
             Directory.CreateDirectory(artifacts);
             surface.Save(Path.Combine(artifacts, "primary-focus.png"));
         }
+    }
+
+    private static void CheckSubmissionWallLayout(TrainingForm form, TrainingGrid details, int expectedRows)
+    {
+        var summary = Field<Label>(form, "summary");
+        var heading = summary.Parent!;
+        var rowsHeight = details.View.ClientSize.Height - details.ColumnHeadersHeight;
+        Require(rowsHeight >= expectedRows * details.RowTemplate.Height &&
+            summary.Height >= summary.PreferredHeight &&
+            heading.ClientRectangle.Contains(summary.Bounds) && heading.Parent!.ClientRectangle.Contains(heading.Bounds),
+            $"The compact wall fits the training summary and at least {expectedRows} full rows at {form.Size}");
     }
 
     private static void HeatmapRenderChecks(string? artifacts)
@@ -390,6 +475,14 @@ internal static partial class Program
         }), "The heatmap renders rounded cells in the five reference colors on the dark panel");
 
         if (artifacts != null) bitmap.Save(Path.Combine(artifacts, "submission-heatmap.png"));
+
+        heatmap.Width = 12 * heatmap.DeviceDpi;
+        heatmap.Height = heatmap.PreferredHeight(heatmap.Width);
+        Require(heatmap.Height == heatmap.PreferredHeight(heatmap.Width * 2), "A wide window does not make the heatmap taller");
+        layout = typeof(SubmissionHeatmap).GetMethod("LayoutGrid", Private)!.Invoke(heatmap, null)!;
+        var lastCell = (Rectangle)dayCell.Invoke(heatmap, [today, layout])!;
+        Call(heatmap, "OnMouseClick", new MouseEventArgs(MouseButtons.Left, 1, lastCell.Left + lastCell.Width / 2, lastCell.Top + lastCell.Height / 2, 0));
+        Require(heatmap.SelectedDate == today, "Clicking a compact calendar cell still selects its date after resizing");
     }
 
     private static void AcceptedPlatformsRenderChecks(string? artifacts)

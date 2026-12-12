@@ -58,8 +58,7 @@ internal sealed class TrainingGridView : Panel
         var partial = pixels % rowHeight;
         var bounds = new Rectangle(0, -grid.ColumnHeadersHeight - partial, body.ClientSize.Width,
             grid.ColumnHeadersHeight + body.ClientSize.Height + partial);
-        var boundsChanged = grid.Bounds != bounds;
-        if (boundsChanged) grid.Bounds = bounds;
+        if (grid.Bounds != bounds) grid.Bounds = bounds;
         if (grid.Columns.Contains("action/open"))
         {
             // The action rail must stay inside the clipped native data area, including
@@ -79,7 +78,7 @@ internal sealed class TrainingGridView : Panel
         var index = pixels / rowHeight;
         if (grid.Rows.Count > 0 && grid.FirstDisplayedScrollingRowIndex != index)
             grid.FirstDisplayedScrollingRowIndex = Math.Min(grid.Rows.Count - 1, index);
-        if (boundsChanged || grid.PixelScrolling) LayoutHeader();
+        LayoutHeader();
     }
 
     private sealed class HeaderLabel(DataGridViewColumn column) : Label

@@ -7,6 +7,7 @@ using PigPigMe.Core;
 using PigPigMe.Windows.Translation;
 using PigPigMe.Windows.Training;
 using PigPigMe.Windows.Todo;
+using PigPigMe.Windows.Updates;
 
 namespace PigPigMe.Windows;
 
@@ -33,6 +34,12 @@ internal sealed class PetWindow : Form
     private readonly bool configure;
     private readonly bool openTranslation;
     private TranslationFeature? translation;
+    private ToolStripMenuItem? screenshotMenuItem;
+    private readonly WindowsUpdateClient updateClient = new();
+    private readonly CancellationTokenSource updateLifetime = new();
+    private SettingsToolsForm? settingsToolsForm;
+    private WindowsRelease? offeredUpdate;
+    private int screenshotHotkeyId = NativeWindow.TranslateScreenshotHotkey;
     private TrainingFeature? training;
     private TodoFeature? todo;
     private bool captureHidden;
@@ -92,7 +99,8 @@ internal sealed class PetWindow : Form
         features.Register("interaction", () => new InteractionFeature());
         features.Register("judge-reactions", () => new JudgeReactionFeature());
         features.Register("todo", () => todo = new TodoFeature(() => new Point(Left, Top)));
-        features.Register("training", () => training = new TrainingFeature(dataFolder, () => new Point(Left, Top)));
+        features.Register("training", () => training = new TrainingFeature(dataFolder, () => new Point(Left, Top),
+            () => ShowSettingsTools(SettingsToolsPage.Accounts)));
         features.Register("translation", () => translation = new TranslationFeature(dataFolder,
             () => new Point(Left, Top), hidden => { captureHidden = hidden; RefreshSuspension(); },
             () => settings.TranslationPinned, pinned => { settings.TranslationPinned = pinned; SaveSettings(); }));
@@ -124,6 +132,8 @@ internal sealed class PetWindow : Form
             if (Environment.GetCommandLineArgs().Contains("--todo")) BeginInvoke(OpenTodo);
             if (readingPreview) BeginInvoke(() => Translation().OpenReadingPreview());
             else if (openTranslation) BeginInvoke(() => Translation().OpenText());
+            if (!smokeTest && !inspection && !configure && !openTranslation && !readingPreview)
+                _ = CheckUpdatesOnStartup(updateLifetime.Token);
             var idlePreviewPath = Path.Combine(AppContext.BaseDirectory, "idle-preview.flag");
             if (inspection && File.Exists(idlePreviewPath))
             {
@@ -141,11 +151,13 @@ internal sealed class PetWindow : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        (textHotkeyReady, screenshotHotkeyReady) = NativeWindow.RegisterTranslationHotkeys(Handle);
+        textHotkeyReady = NativeWindow.RegisterTranslationHotkey(Handle, NativeWindow.TranslateTextHotkey, TranslationHotkeys.Text);
+        screenshotHotkeyReady = NativeWindow.RegisterTranslationHotkey(Handle, screenshotHotkeyId, settings.ScreenshotHotkey);
     }
     protected override void OnHandleDestroyed(EventArgs e)
     {
-        NativeWindow.UnregisterTranslationHotkeys(Handle);
+        NativeWindow.UnregisterTranslationHotkey(Handle, NativeWindow.TranslateTextHotkey);
+        NativeWindow.UnregisterTranslationHotkey(Handle, screenshotHotkeyId);
         textHotkeyReady = screenshotHotkeyReady = false;
         base.OnHandleDestroyed(e);
     }
@@ -166,10 +178,18 @@ internal sealed class PetWindow : Form
     {
         if (m.Msg == 0x0312 && !disposed)
         {
-            if (m.WParam.ToInt32() == NativeWindow.TranslateTextHotkey)
-                BeginInvoke(async () => await Translation().TranslateSelectionAsync());
-            if (m.WParam.ToInt32() == NativeWindow.TranslateScreenshotHotkey)
-                BeginInvoke(async () => await Translation().CaptureAsync());
+            var id = m.WParam.ToInt32();
+            var isText = textHotkeyReady && id == NativeWindow.TranslateTextHotkey;
+            var isScreenshot = screenshotHotkeyReady && id == screenshotHotkeyId;
+            if (isText || isScreenshot)
+            {
+                var shortcut = isText ? TranslationHotkeys.Text : settings.ScreenshotHotkey;
+                if (settingsToolsForm?.TryRecordRegisteredShortcut(shortcut) != true)
+                {
+                    if (isText) BeginInvoke(async () => await Translation().TranslateSelectionAsync());
+                    else BeginInvoke(async () => await Translation().CaptureAsync());
+                }
+            }
             return;
         }
         base.WndProc(ref m);
@@ -183,19 +203,147 @@ internal sealed class PetWindow : Form
         menu.Items.Add("比赛与补题…", null, (_, _) => OpenTraining());
         menu.Items.Add("待办清单…", null, (_, _) => OpenTodo());
         menu.Items.Add(new ToolStripMenuItem("文字翻译…", null, (_, _) => Translation().OpenText()) { ShortcutKeyDisplayString = "Ctrl+Alt+Shift+T" });
-        menu.Items.Add(new ToolStripMenuItem("截图翻译…", null, async (_, _) => await Translation().CaptureAsync()) { ShortcutKeyDisplayString = "Ctrl+Shift+Alt+A" });
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("打开素材文件夹", null, (_, _) =>
+        screenshotMenuItem = new ToolStripMenuItem("截图翻译…", null, async (_, _) => await Translation().CaptureAsync())
         {
-            try { Directory.CreateDirectory(interactionImages.Root); Process.Start(new ProcessStartInfo(interactionImages.Root) { UseShellExecute = true }); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-            { ShowBubble("素材文件夹没有打开，请稍后重试。", 4500); }
-        });
-        menu.Items.Add("查看运行状态", null, (_, _) => ShowStatus());
+            ShortcutKeyDisplayString = TranslationHotkeys.Display(settings.ScreenshotHotkey)
+        };
+        menu.Items.Add(screenshotMenuItem);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("设置与工具…", null, (_, _) => BeginInvoke(OpenSettingsTools));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("暂时隐藏", null, (_, _) => { hiddenByUser = true; RefreshSuspension(); });
         menu.Items.Add("退出猪猪", null, (_, _) => Close());
         menu.Closed += (_, _) => NativeWindow.CompleteContextMenu(this);
+    }
+
+    private void OpenSettingsTools() => ShowSettingsTools();
+
+    private void ShowSettingsTools(SettingsToolsPage? page = null)
+    {
+        if (disposed) return;
+        if (settingsToolsForm is not { IsDisposed: false })
+        {
+            var window = new SettingsToolsForm(() => Training().CreateAccountsPage(), () => Translation().CreateSettingsPanel(),
+                CreateUpdatePanel, new ScreenshotHotkeyPanel(settings.ScreenshotHotkey, screenshotHotkeyReady, TrySetScreenshotHotkey),
+                DescribeRuntime, settings.HideInFullscreen, value =>
+                {
+                    settings.HideInFullscreen = value;
+                    SaveSettings();
+                    RefreshSuspension();
+                }, OpenMaterialsFolder, ReloadInteractionImages);
+            settingsToolsForm = window;
+            window.FormClosing += (_, eventArgs) =>
+            {
+                training?.RestoreAccounts();
+                if (eventArgs.CloseReason == CloseReason.UserClosing && window.IsShowingUpdates() &&
+                    window.GetUpdatePanel()?.AvailableTag is { } tag)
+                    DismissUpdate(tag);
+            };
+            window.FormClosed += (_, _) => settingsToolsForm = null;
+            window.SetAvailableUpdate(offeredUpdate != null);
+            if (page is { } target) window.SelectPage(target);
+            window.Show();
+        }
+        else
+        {
+            if (page is { } target) settingsToolsForm.SelectPage(target);
+            if (settingsToolsForm.WindowState == FormWindowState.Minimized) settingsToolsForm.WindowState = FormWindowState.Normal;
+            settingsToolsForm.Activate();
+        }
+    }
+
+    private void OpenMaterialsFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(interactionImages.Root);
+            using var explorer = Process.Start(new ProcessStartInfo(interactionImages.Root) { UseShellExecute = true });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            AppDialog.Show("素材文件夹没有打开，请稍后重试。", "互动素材", settingsToolsForm ?? (Form)this);
+        }
+    }
+
+    private UpdatePanel CreateUpdatePanel()
+    {
+        var panel = new UpdatePanel(AppContext.BaseDirectory, updateClient, offeredUpdate, Close);
+        panel.Dismissed += DismissUpdate;
+        return panel;
+    }
+
+    private void DismissUpdate(string tag)
+    {
+        settings.DismissedUpdateTag = tag;
+        try { SaveSettings(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        { /* The reminder is still dismissed for this run. */ }
+    }
+
+    private async Task CheckUpdatesOnStartup(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(6), token);
+            var current = WindowsUpdateClient.CurrentVersion;
+            var update = WindowsUpdateInstaller.TakeNotice(AppContext.BaseDirectory, current);
+            _ = Task.Run(() => WindowsUpdateInstaller.CleanInstalledStages(AppContext.BaseDirectory));
+            if (update != null)
+                AppDialog.Show($"{update.Tag} 已安装。\n\n{update.Notes}", "更新公告", this);
+            if (!WindowsUpdateClient.Supported) return;
+            while (!token.IsCancellationRequested)
+            {
+                if (settingsToolsForm?.GetUpdatePanel()?.IsBusy != true) await PollForUpdate(current, token);
+                await Task.Delay(TimeSpan.FromHours(6), token);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private async Task PollForUpdate(string current, CancellationToken token)
+    {
+        try
+        {
+            var found = await updateClient.FindAsync(current, token);
+            if (disposed || token.IsCancellationRequested || settingsToolsForm?.GetUpdatePanel()?.IsBusy == true) return;
+            offeredUpdate = found;
+            settingsToolsForm?.SetAvailableUpdate(found != null);
+            settingsToolsForm?.GetUpdatePanel()?.Offer(found);
+            if (found == null || found.Tag == settings.DismissedUpdateTag) return;
+            if (settingsToolsForm == null) ShowSettingsTools(SettingsToolsPage.Updates);
+            else if (!settingsToolsForm.IsShowingUpdates()) ShowBubble($"有新版本 {found.Tag}，可在「设置与工具 → 更新」查看。", 6000);
+        }
+        catch (Exception error) when (error is OperationCanceledException or IOException or InvalidDataException or HttpRequestException or System.Text.Json.JsonException)
+        { /* The menu remains available if the background check cannot reach GitHub. */ }
+    }
+
+    private string? TrySetScreenshotHotkey(Keys shortcut)
+    {
+        if (shortcut == TranslationHotkeys.Text) return "此组合键已用于划词翻译，请另选一组。";
+        if (shortcut == settings.ScreenshotHotkey && screenshotHotkeyReady) return null;
+
+        // Keep the old registration live until the new one is registered and saved.
+        var replacementId = screenshotHotkeyId == NativeWindow.TranslateScreenshotHotkey
+            ? NativeWindow.AlternateScreenshotHotkey : NativeWindow.TranslateScreenshotHotkey;
+        if (!NativeWindow.RegisterTranslationHotkey(Handle, replacementId, shortcut))
+            return "此组合键被占用或由 Windows 保留，请另选一组。";
+
+        var previous = settings.ScreenshotHotkey;
+        settings.ScreenshotHotkey = shortcut;
+        try { SaveSettings(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            settings.ScreenshotHotkey = previous;
+            NativeWindow.UnregisterTranslationHotkey(Handle, replacementId);
+            return "无法保存快捷键，原设置仍然有效。";
+        }
+
+        if (screenshotHotkeyReady) NativeWindow.UnregisterTranslationHotkey(Handle, screenshotHotkeyId);
+        screenshotHotkeyId = replacementId;
+        screenshotHotkeyReady = true;
+        screenshotMenuItem!.ShortcutKeyDisplayString = TranslationHotkeys.Display(shortcut);
+        settingsToolsForm?.RefreshRuntimeStatus();
+        return null;
     }
 
     // To restore activity controls, add this menu in BuildMenu.
@@ -252,11 +400,13 @@ internal sealed class PetWindow : Form
         todo!.Open();
     }
 
-    private void OpenTraining()
+    private TrainingFeature Training()
     {
         features.Enable("training");
-        training!.Open();
+        return training!;
     }
+
+    private void OpenTraining() => Training().Open();
 
     private void ApplyAction(PetAction action)
     {
@@ -289,6 +439,20 @@ internal sealed class PetWindow : Form
         else { bubble = null; bubbleUntil = DateTimeOffset.MinValue; }
         WakeAnimation();
         if (inspection) WriteMetrics("appearance-preview.json");
+    }
+
+    private void ReloadInteractionImages()
+    {
+        try
+        {
+            interactionImages.Reload();
+            idleAppearances.Configure(interactionImages.IdleImages(), lifetime.Elapsed);
+            asset = null; cache.Trim();
+            ApplyAction(engine.Current);
+            ShowBubble($"已加载 {interactionImages.Count} 张互动素材。\n空文件夹继续使用原有动作。", 5500);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        { ShowBubble("互动素材未能加载，请检查文件夹是否可读。", 5000); }
     }
 
     private void ShowBubble(string text, int duration)
@@ -368,6 +532,7 @@ internal sealed class PetWindow : Form
             mouseIdleTriggers++;
             events.Publish(new PetEvent("interaction.mouse.idle"));
         }
+        settingsToolsForm?.RefreshRuntimeStatus();
         var second = (long)lifetime.Elapsed.TotalSeconds;
         if (second == 10 || second / 60 != lastMetricsSecond / 60)
         {
@@ -607,10 +772,12 @@ internal sealed class PetWindow : Form
 
     private void WriteMetrics(string file) => File.WriteAllText(Path.Combine(dataFolder, file), JsonSerializer.Serialize(Metrics(), PetPack.JsonOptions));
 
-    private void ShowStatus()
+    private string DescribeRuntime()
     {
         using var process = Process.GetCurrentProcess();
-        AppDialog.Show($"猪猪正在{engine.Current.Name}。\n\n当前物理内存：{process.WorkingSet64 / 1048576.0:F1} MB\n图片缓存：{cache.Count} 个\n\nCtrl+Alt+Shift+T：划词翻译（{(textHotkeyReady ? "可用" : "被占用")}）\nCtrl+Shift+Alt+A：截图翻译（{(screenshotHotkeyReady ? "可用" : "被占用")}）", "运行状态", this);
+        return $"猪猪正在{engine.Current.Name}。\n当前物理内存：{process.WorkingSet64 / 1048576.0:F1} MB    图片缓存：{cache.Count} 个\n" +
+            $"划词翻译：{TranslationHotkeys.Display(TranslationHotkeys.Text)}（{(textHotkeyReady ? "可用" : "被占用")}）\n" +
+            $"截图翻译：{TranslationHotkeys.Display(settings.ScreenshotHotkey)}（{(screenshotHotkeyReady ? "可用" : "不可用")}）";
     }
 
     private static Icon MakeTrayIcon()
@@ -659,7 +826,9 @@ internal sealed class PetWindow : Form
             SystemEvents.SessionSwitch -= OnSessionSwitch;
             animationTimer.Stop(); animationTimer.Dispose();
             heartbeat.Stop(); heartbeat.Dispose();
-            if (IsHandleCreated) NativeWindow.UnregisterTranslationHotkeys(Handle);
+            updateLifetime.Cancel(); updateLifetime.Dispose();
+            training?.RestoreAccounts();
+            settingsToolsForm?.Dispose();
             features.Dispose(); cache.Dispose(); surface?.Dispose();
             tray.Visible = false; tray.Icon?.Dispose(); tray.Dispose();
             menu.Dispose(); captionFont.Dispose(); markFont.Dispose();

@@ -70,11 +70,12 @@ internal sealed class SubmissionHeatmap : Control
 
     private int WeekdayWidth => (int)(37 * DeviceDpi / 96f);
     private int LabelHeight => (int)(19 * DeviceDpi / 96f);
-    private int BottomInset => (int)(8 * DeviceDpi / 96f);
-    private int CellGap => Math.Max(2, (int)Math.Round(3 * DeviceDpi / 96f));
+    private int BottomInset => (int)(4 * DeviceDpi / 96f);
+    private int CellGap => (int)Math.Round(2 * DeviceDpi / 96f);
     private float CornerRadius => 2 * DeviceDpi / 96f;
     private int LegendHeight => (int)Math.Round(22 * DeviceDpi / 96f);
-    private int ColumnPitch(int width) => (width - WeekdayWidth) / Weeks;
+    // Keep wider windows from expanding the calendar into the submission list's space.
+    private int ColumnPitch(int width) => Math.Min((int)Math.Round(12 * DeviceDpi / 96f), (width - WeekdayWidth) / Weeks);
     internal int PreferredHeight(int width) => Math.Max(1, ColumnPitch(width)) * WeekLength + LabelHeight + LegendHeight + BottomInset;
 
     private (int Left, int Top, int Step) LayoutGrid()

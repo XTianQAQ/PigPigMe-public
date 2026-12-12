@@ -4,19 +4,18 @@ namespace PigPigMe.Windows.Translation;
 
 internal static class TranslationLanguages
 {
-    public const string AutoDetect = "自动识别";
-    public static IReadOnlyList<string> Common => TranslationOptions.CommonTargetLanguages;
+    public const string DefaultSource = "英语";
 
-    public static void SelectTarget(AppSelect selector, string? language)
+    public static IReadOnlyList<string> Supported { get; } = Array.AsReadOnly(new[]
     {
-        if (string.IsNullOrWhiteSpace(language) || language.Length > 100)
-            language = TranslationOptions.DefaultTargetLanguage;
-        var index = selector.Items.IndexOf(language);
-        if (index < 0)
-        {
-            index = selector.Items.Count;
-            selector.Items.Add(language);
-        }
-        selector.SelectedIndex = index;
-    }
+        TranslationOptions.DefaultTargetLanguage, DefaultSource, "俄语", "法语"
+    });
+
+    public static string NormalizeTarget(string? language) => language?.Trim().ToLowerInvariant() switch
+    {
+        "英语" or "english" => DefaultSource,
+        "俄语" or "russian" => "俄语",
+        "法语" or "french" => "法语",
+        _ => TranslationOptions.DefaultTargetLanguage
+    };
 }

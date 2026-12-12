@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json;
 using PigPigMe.Core;
+using PigPigMe.Windows.Translation;
+using PigPigMe.Windows.Updates;
 
 namespace PigPigMe.Windows;
 
@@ -12,6 +14,18 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (args.Length == 2 && args[0] == WindowsUpdateInstaller.ApplyArgument)
+        {
+            try
+            {
+                if (!int.TryParse(args[1], out var parentPid) || parentPid <= 0)
+                    throw new ArgumentException("缺少有效的 PigPigMe 进程。");
+                WindowsUpdateInstaller.RunWorker(parentPid);
+            }
+            catch (Exception error)
+            { AppDialog.Show(error.Message, "PigPigMe 更新"); }
+            return;
+        }
         var root = AppContext.BaseDirectory;
         if (args.Contains("--ui-preview"))
         {
@@ -44,8 +58,8 @@ internal static class Program
         }
         var data = Path.Combine(root, "user-data");
         Directory.CreateDirectory(data);
-        using var mutex = new Mutex(true, "Local\\PigPigMe.DesktopPet.v1", out var first);
-        if (!first)
+        using var mutex = new Mutex(false, WindowsUpdateInstaller.InstanceMutex);
+        if (!WindowsUpdateInstaller.Acquire(mutex, 0))
         {
             AppDialog.Show("猪猪已经在桌面或右下角托盘里啦。", "猪猪");
             return;
@@ -69,6 +83,7 @@ internal static class Program
             ReportError(data, error);
             AppDialog.Show("猪猪暂时没有启动成功。请把 user-data 里的 error.log 发给我。\n\n" + error.Message, "猪猪");
         }
+        finally { mutex.ReleaseMutex(); }
     }
 
     internal static void ReportError(string folder, Exception error)
@@ -98,6 +113,8 @@ internal sealed class PetSettings
     public bool LowPower { get; set; } = true;
     public bool HideInFullscreen { get; set; } = true;
     public bool TranslationPinned { get; set; } = true;
+    public Keys ScreenshotHotkey { get; set; } = TranslationHotkeys.DefaultScreenshot;
+    public string? DismissedUpdateTag { get; set; }
     public PetMode Mode { get; set; } = PetMode.Stay;
 
     public static PetSettings Load(string path)
@@ -107,6 +124,8 @@ internal sealed class PetSettings
             var settings = JsonSerializer.Deserialize<PetSettings>(File.ReadAllText(path), PetPack.JsonOptions) ?? new();
             settings.Size = Math.Clamp(settings.Size, 112, 256);
             if (!Enum.IsDefined(settings.Mode)) settings.Mode = PetMode.Stay;
+            if (!TranslationHotkeys.IsSupported(settings.ScreenshotHotkey) || settings.ScreenshotHotkey == TranslationHotkeys.Text)
+                settings.ScreenshotHotkey = TranslationHotkeys.DefaultScreenshot;
             return settings;
         }
         catch { return new(); }

@@ -8,9 +8,11 @@ PigPigMe 是一个 Windows / macOS 桌面宠物，提供互动、待办、算法
 
 | 系统 | 下载文件 | 安装方式 |
 |---|---|---|
-| Windows 10 / 11，64 位 | [`PigPigMe-win-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v0.2.0-preview.1/PigPigMe-win-x64.zip) | 解压整个目录，打开 `PigPigMe/PigPigMe.exe` |
+| Windows 10 / 11，64 位 | [`PigPigMe-win-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/windows-v1.0.0/PigPigMe-win-x64.zip) | 解压整个目录，打开 `PigPigMe/PigPigMe.exe` |
 | macOS 14+，Apple Silicon（M 系列） | [`PigPigMe-osx-arm64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v0.2.0-preview.3/PigPigMe-osx-arm64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
 | macOS 14+，Intel | [`PigPigMe-osx-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v0.2.0-preview.3/PigPigMe-osx-x64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
+
+Windows v1.0.0 是免安装 ZIP，未使用代码签名。可用 PowerShell 执行 `Get-FileHash .\PigPigMe-win-x64.zip -Algorithm SHA256`，与 [SHA256SUMS.txt](https://github.com/XTianQAQ/PigPigMe-public/releases/download/windows-v1.0.0/SHA256SUMS.txt) 比对。首次使用请完整解压。以后可在「设置与工具 → 更新」检查新版。
 
 分发包自带 .NET 10 LTS 运行时，普通用户无需安装 .NET SDK。Windows 请将整个应用目录放在当前用户可写的位置，保留 DLL、`assets` 和 `selection-worker`，不要只移动 EXE。QOJ 内嵌登录需要 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)；若系统尚未安装，按微软安装提示完成后重新打开软件。
 
@@ -69,7 +71,7 @@ Windows 操作详见 [使用说明](使用说明.txt)，Mac 操作及当前差�
 面向他人的分发包必须使用独立的干净构建流程：
 
 ```powershell
-./build-windows-release.ps1
+./build-windows-release.ps1 -Version 1.0.0
 ./build-macos.ps1 -Runtime osx-arm64
 ./build-macos.ps1 -Runtime osx-x64
 ```

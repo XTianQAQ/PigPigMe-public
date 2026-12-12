@@ -9,7 +9,6 @@ internal sealed class TrainingGrid : DataGridView
     private bool barQueued;
     private bool applyingOffset;
     private bool updatingRows;
-    private int wheelRemainder;
     private int hoveredRow = -1, hoveredColumn = -1;
     private TrainingGridView? view;
     private readonly ScrollMotion motion = new();
@@ -25,7 +24,7 @@ internal sealed class TrainingGrid : DataGridView
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal Padding CellInsets { get; set; } = new(16, 0, 12, 0);
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    internal bool PixelScrolling { get; set; } = true;
+    internal bool UseSystemScrollSteps { get; set; }
     public event Action<object, string>? RowActionRequested;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Func<object, string, bool>? RowActionEnabled { get; set; }
@@ -38,9 +37,13 @@ internal sealed class TrainingGrid : DataGridView
             Resizable = DataGridViewTriState.False });
     }
     private bool ActionEnabled(DataGridViewCell cell) => cell.OwningRow?.Tag is { } entry &&
-        !string.IsNullOrEmpty(cell.Value?.ToString()) && (RowActionEnabled?.Invoke(entry, cell.OwningColumn.Name[7..]) ?? true);
+        cell.OwningColumn?.Name is { } name && name.StartsWith("action/", StringComparison.Ordinal) &&
+        !string.IsNullOrEmpty(cell.Value?.ToString()) && (RowActionEnabled?.Invoke(entry, name[7..]) ?? true);
     private void InvokeAction(DataGridViewCell cell)
-    { if (ActionEnabled(cell)) RowActionRequested?.Invoke(cell.OwningRow.Tag!, cell.OwningColumn.Name[7..]); }
+    {
+        if (ActionEnabled(cell) && cell.OwningRow?.Tag is { } entry && cell.OwningColumn is { } column)
+            RowActionRequested?.Invoke(entry, column.Name[7..]);
+    }
     public void RemoveEntry(object entry, Func<object?, string> key)
     {
         var id = key(entry);
@@ -64,7 +67,7 @@ internal sealed class TrainingGrid : DataGridView
                 if (selected >= 0) CurrentCell = Rows[selected].Cells[Math.Min(selectedColumn, Columns.Count - 1)];
                 else { ClearSelection(); CurrentCell = null; }
                 motion.SetRange(Math.Max(0, Rows.Count * ItemHeight - ScrollPageHeight));
-                MoveTo(preserve ? old.RestorePixels(keys, ItemHeight, ScrollPageHeight) : 0);
+                motion.MoveTo(preserve ? old.RestorePixels(keys, ItemHeight, ScrollPageHeight) : 0, false);
             }
             finally { updatingRows = false; ApplyOffset(); QueueBar(); }
         });
@@ -73,7 +76,7 @@ internal sealed class TrainingGrid : DataGridView
     public TrainingGrid()
     {
         DoubleBuffered = true; ScrollBars = ScrollBars.None;
-        ScrollBar.ScrollRequested += position => { MoveTo(position); animation.Stop(); ApplyOffset(); };
+        ScrollBar.ScrollRequested += position => { motion.MoveTo(position, false); animation.Stop(); ApplyOffset(); };
         ScrollBar.WheelRequested += Wheel;
         RowsAdded += (_, _) => QueueBar();
         animation.Tick += (_, _) =>
@@ -84,8 +87,7 @@ internal sealed class TrainingGrid : DataGridView
         VisibleChanged += (_, _) => { if (!Visible) { animation.Stop(); motion.MoveTo(motion.Target, false); } else QueueBar(); };
     }
     internal void RefreshScroll() => QueueBar();
-    private int ScrollPageHeight => PixelScrolling ? view?.PageHeight ?? 0 : Math.Max(1, (view?.PageHeight ?? 0) / ItemHeight) * ItemHeight;
-    private void MoveTo(double position) => motion.MoveTo(PixelScrolling ? position : Math.Round(position / ItemHeight) * ItemHeight, false);
+    private int ScrollPageHeight => view?.PageHeight ?? 0;
 
     private void ApplyOffset()
     {
@@ -96,7 +98,7 @@ internal sealed class TrainingGrid : DataGridView
             var pageHeight = ScrollPageHeight;
             motion.SetRange(Math.Max(0, Rows.Count * ItemHeight - pageHeight));
             var pixels = (int)Math.Round(motion.Position);
-            ScrollBar.UpdateViewport(new ReadingViewport(pixels, pageHeight, Rows.Count * ItemHeight), PixelScrolling ? Math.Max(1, ItemHeight / 2) : ItemHeight);
+            ScrollBar.UpdateViewport(new ReadingViewport(pixels, pageHeight, Rows.Count * ItemHeight), UseSystemScrollSteps ? ItemHeight : Math.Max(1, ItemHeight / 2));
             view.SetOffset(pixels);
         }
         finally { applyingOffset = false; }
@@ -105,21 +107,13 @@ internal sealed class TrainingGrid : DataGridView
     {
         var lines = SystemInformation.MouseWheelScrollLines;
         if (lines == 0 || Rows.Count == 0) return;
-        if (!PixelScrolling)
-        {
-            wheelRemainder += delta;
-            var notches = wheelRemainder / SystemInformation.MouseWheelScrollDelta;
-            wheelRemainder %= SystemInformation.MouseWheelScrollDelta;
-            if (notches == 0) return;
-            var step = lines < 0 ? ScrollPageHeight : lines * ItemHeight;
-            motion.ScrollBy(-notches * (double)step, false);
-            ApplyOffset();
-            return;
-        }
         if (animation.Enabled) motion.Advance(frameClock.Elapsed);
         ApplyOffset();
         var animate = !SystemParametersInfo(0x1042, 0, out var enabled, 0) || enabled;
-        motion.ScrollBy(-delta / (double)SystemInformation.MouseWheelScrollDelta * ItemHeight / 2, animate);
+        var pixelsPerNotch = UseSystemScrollSteps
+            ? (lines < 0 ? ScrollPageHeight : lines * ItemHeight)
+            : ItemHeight / 2.0;
+        motion.ScrollBy(-delta / (double)SystemInformation.MouseWheelScrollDelta * pixelsPerNotch, animate);
         if (motion.IsAnimating) { frameClock.Restart(); animation.Start(); }
         else { animation.Stop(); ApplyOffset(); }
     }

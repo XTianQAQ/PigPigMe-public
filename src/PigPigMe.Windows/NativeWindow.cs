@@ -30,17 +30,19 @@ internal static class NativeWindow
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hwnd, int id);
     public const int TranslateTextHotkey = 0x5051;
     public const int TranslateScreenshotHotkey = 0x5052;
+    public const int AlternateScreenshotHotkey = 0x5053;
 
-    public static (bool Text, bool Screenshot) RegisterTranslationHotkeys(IntPtr hwnd)
+    public static bool RegisterTranslationHotkey(IntPtr hwnd, int id, Keys shortcut)
     {
-        var text = RegisterHotKey(hwnd, TranslateTextHotkey, 0x4007, (uint)Keys.T);
-        var image = RegisterHotKey(hwnd, TranslateScreenshotHotkey, 0x4007, (uint)Keys.A);
-        return (text, image);
+        const uint noRepeat = 0x4000;
+        var modifiers = noRepeat;
+        if ((shortcut & Keys.Alt) != 0) modifiers |= 0x0001;
+        if ((shortcut & Keys.Control) != 0) modifiers |= 0x0002;
+        if ((shortcut & Keys.Shift) != 0) modifiers |= 0x0004;
+        return RegisterHotKey(hwnd, id, modifiers, (uint)(shortcut & Keys.KeyCode));
     }
-    public static void UnregisterTranslationHotkeys(IntPtr hwnd)
-    {
-        UnregisterHotKey(hwnd, TranslateTextHotkey); UnregisterHotKey(hwnd, TranslateScreenshotHotkey);
-    }
+
+    public static void UnregisterTranslationHotkey(IntPtr hwnd, int id) => UnregisterHotKey(hwnd, id);
 
     public static void ShowWithoutFocus(Form form) => ShowWindow(form.Handle, 4);
 
