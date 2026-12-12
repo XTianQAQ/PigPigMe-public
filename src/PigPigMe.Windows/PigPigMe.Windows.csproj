@@ -6,7 +6,7 @@
     <TargetPlatformDisplayName>Windows</TargetPlatformDisplayName>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>..\..\assets\PigPigMe.ico</ApplicationIcon>
+    <ApplicationIcon>..\..\assets\windows\PigPigMe.ico</ApplicationIcon>
     <AssemblyName>PigPigMe</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
@@ -14,6 +14,7 @@
   <ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" /></ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="PigPigMe.Windows.Checks" /></ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="PigPigMe.Windows.PigPigMe.ico" />
     <Content Include="..\..\assets\windows\互动素材\待机状态\主要待机.png" Link="assets\pig\idle.png"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\assets\windows\pet.json" Link="assets\pig\pet.json"

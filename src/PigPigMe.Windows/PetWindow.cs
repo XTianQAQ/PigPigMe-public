@@ -107,7 +107,7 @@ internal sealed class PetWindow : Form
         engine.Changed += ApplyAction;
         engine.SetMode(settings.Mode, DateTimeOffset.UtcNow);
 
-        tray = new NotifyIcon { Text = "猪猪 · 右键打开菜单", Icon = MakeTrayIcon(), Visible = true };
+        tray = new NotifyIcon { Text = "猪猪 · 右键打开菜单", Icon = new Icon(typeof(PetWindow), "PigPigMe.ico"), Visible = true };
         BuildMenu();
         TranslationTheme.ApplyMenu(menu);
         tray.ContextMenuStrip = menu;
@@ -770,26 +770,6 @@ internal sealed class PetWindow : Form
         return $"猪猪正在{engine.Current.Name}。\n当前物理内存：{process.WorkingSet64 / 1048576.0:F1} MB    图片缓存：{cache.Count} 个\n" +
             $"划词翻译：{TranslationHotkeys.Display(TranslationHotkeys.Text)}（{(textHotkeyReady ? "可用" : "被占用")}）\n" +
             $"截图翻译：{TranslationHotkeys.Display(settings.ScreenshotHotkey)}（{(screenshotHotkeyReady ? "可用" : "不可用")}）";
-    }
-
-    private static Icon MakeTrayIcon()
-    {
-        using var bitmap = new Bitmap(32, 32, PixelFormat.Format32bppPArgb);
-        using (var g = Graphics.FromImage(bitmap))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pink = new SolidBrush(Color.FromArgb(255, 211, 185));
-            using var snout = new SolidBrush(Color.FromArgb(255, 139, 160));
-            g.FillEllipse(pink, 3, 6, 26, 23);
-            g.FillPolygon(pink, [new Point(5, 11), new Point(4, 1), new Point(15, 8)]);
-            g.FillPolygon(pink, [new Point(19, 8), new Point(29, 2), new Point(28, 14)]);
-            g.FillEllipse(snout, 9, 17, 15, 9);
-            g.FillEllipse(Brushes.Black, 9, 12, 3, 4); g.FillEllipse(Brushes.Black, 22, 12, 3, 4);
-            g.FillEllipse(Brushes.Black, 13, 20, 2, 3); g.FillEllipse(Brushes.Black, 19, 20, 2, 3);
-        }
-        var handle = bitmap.GetHicon();
-        try { using var original = Icon.FromHandle(handle); return (Icon)original.Clone(); }
-        finally { NativeWindow.DestroyIcon(handle); }
     }
 
     private void OnDisplayChanged(object? sender, EventArgs e)

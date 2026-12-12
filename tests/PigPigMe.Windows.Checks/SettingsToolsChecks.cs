@@ -19,6 +19,20 @@ internal static partial class Program
             "Windows defaults to a single idle image without judge reactions");
         using var pet = new PetWindow(pack, packFolder, folder, smokeTest: true, inspection: true);
         _ = pet.Handle;
+        using (var icon = new MemoryStream())
+        {
+            Field<NotifyIcon>(pet, "tray").Icon!.Save(icon);
+            var ico = icon.ToArray();
+            var exe = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "PigPigMe.exe"));
+            int frames = BitConverter.ToUInt16(ico, 4);
+            Require(frames > 0 && Enumerable.Range(0, frames).All(index =>
+            {
+                int entry = 6 + 16 * index;
+                int size = BitConverter.ToInt32(ico, entry + 8);
+                int offset = BitConverter.ToInt32(ico, entry + 12);
+                return exe.AsSpan().IndexOf(ico.AsSpan(offset, size)) >= 0;
+            }), "The Windows executable embeds every resolution of the tray icon");
+        }
         var menu = Field<ContextMenuStrip>(pet, "menu");
         var item = menu.Items.OfType<ToolStripMenuItem>().Single(entry => entry.Text == "设置与工具…");
         Require(!item.HasDropDownItems, "The Windows settings menu opens a window directly");

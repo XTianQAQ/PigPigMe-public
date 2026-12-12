@@ -7,7 +7,8 @@ public repository are provided under the root [MIT License](LICENSE).
 
 The Windows release includes a designated set of 12 PNG/GIF files in
 `assets/windows/互动素材/`. Its primary idle image also serves as the
-fallback image. These files are distributed with PigPigMe separately from
+fallback image and is also used for the Windows application and tray icon
+(`assets/windows/PigPigMe.ico`). These files are distributed with PigPigMe separately from
 the MIT license. Rights remain with their respective owners. No additional
 permission to redistribute the artwork independently is granted here.
 
