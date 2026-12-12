@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('win-x64')][string]$Runtime = 'win-x64',
-    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$')][string]$Version = '0.2.0',
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$')][string]$Version = '1.0.1',
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'dist/release-win-x64')
 )
 

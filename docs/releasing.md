@@ -35,10 +35,10 @@ Windows 发行包：
 ```powershell
 ./check.ps1
 ./check-desktop.ps1
-./build-windows-release.ps1 -Version 1.0.0
+./build-windows-release.ps1 -Version 1.0.1
 ```
 
-Windows 单独发布使用 `windows-v主版本.次版本.修订号`，例如 `windows-v1.0.0`。构建时传入对应的纯数字版本。只上传 `PigPigMe-win-x64.zip` 和单独生成的 `SHA256SUMS.txt`，无需改动其他平台的发布。更新客户端兼容旧的 `v主版本.次版本.修订号` 标签。
+Windows 单独发布使用 `windows-v主版本.次版本.修订号`，例如 `windows-v1.0.1`。构建时传入对应的纯数字版本。只上传 `PigPigMe-win-x64.zip` 和单独生成的 `SHA256SUMS.txt`，无需改动其他平台的发布。更新客户端兼容旧的 `v主版本.次版本.修订号` 标签。
 
 Windows 分发包包含 x64 的 .NET 10 LTS 运行时、主程序和 selection-worker。QOJ 需要系统中的 WebView2 Evergreen Runtime，不将维护者本机的浏览器运行时或用户资料复制进包。
 
