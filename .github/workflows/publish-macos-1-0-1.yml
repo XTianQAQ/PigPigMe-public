@@ -1,0 +1,104 @@
+name: Publish macOS 1.0.1
+on:
+  push:
+    branches: ['release/macos-v1.0.1']
+    paths: ['.github/workflows/publish-macos-1-0-1.yml']
+permissions:
+  contents: read
+concurrency:
+  group: publish-macos-1-0-1
+  cancel-in-progress: false
+env:
+  SOURCE_SHA: a9a9dba329cfc0e2df7e80a7bf42a8dfbe595f5c
+  RELEASE_TAG: v1.0.1
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p 'release*test.py' -v
+      - run: python tools/release-safety.py --root . --tracked --history
+  package:
+    needs: audit
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: osx-arm64
+            runner: macos-15
+          - runtime: osx-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test core and desktop code
+        shell: pwsh
+        run: |
+          dotnet run --project tests/PigPigMe.Checks -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Core checks failed' }
+          ./check-desktop.ps1
+      - name: Build and audit archive
+        shell: pwsh
+        run: ./build-macos.ps1 -Runtime '${{ matrix.runtime }}' -Version '1.0.1' -ReleaseTag v1.0.1 -OutputDirectory dist/macos-release
+      - name: Start packaged app with isolated data
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          app=dist/macos-release/PigPigMe.app
+          codesign --verify --deep --strict "$app"
+          test -s "$app/Contents/Resources/Noto-Emoji-LICENSE.txt"
+          for page in 0 1 2 3; do
+            "$app/Contents/MacOS/PigPigMe.Desktop" --smoke-test --data-directory "$RUNNER_TEMP/PigPigMe-smoke" --preview-page "$page" --render-preview "$RUNNER_TEMP/mac-preview-$page.png"
+            test -s "$RUNNER_TEMP/mac-preview-$page.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.runtime }}
+          path: dist/macos-release/PigPigMe-${{ matrix.runtime }}.zip
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: [audit, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macos-osx-*
+          path: verified-artifacts
+          merge-multiple: true
+      - name: Check, checksum, and publish only the Mac packages
+        shell: bash
+        run: |
+          arm=PigPigMe-osx-arm64.zip
+          intel=PigPigMe-osx-x64.zip
+          python tools/release-safety.py --root . --archive "verified-artifacts/$arm" --archive "verified-artifacts/$intel"
+          (cd verified-artifacts; sha256sum "$arm" "$intel" > SHA256SUMS.txt)
+          gh release create "$RELEASE_TAG" --target "$SOURCE_SHA" --latest \
+            --title "PigPigMe macOS v1.0.1 · 译文公式排版" --notes-file docs/releases/macos-v1.0.1.md \
+            "verified-artifacts/$arm" "verified-artifacts/$intel" verified-artifacts/SHA256SUMS.txt
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[] | [.name, .size, .digest] | @tsv'
+          cat verified-artifacts/SHA256SUMS.txt
