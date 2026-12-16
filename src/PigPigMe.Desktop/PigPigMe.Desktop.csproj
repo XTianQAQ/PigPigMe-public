@@ -14,6 +14,7 @@
     <ProjectReference Include="../PigPigMe.Portable/PigPigMe.Portable.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="KaTeX/*" LogicalName="KaTeX/%(Filename)%(Extension)" />
     <Content Include="../../assets/pig/**/*"><Link>assets/pig/%(RecursiveDir)%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></Content>
     <Content Include="../../docs/macos.md"><Link>macos.md</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></Content>
   </ItemGroup>

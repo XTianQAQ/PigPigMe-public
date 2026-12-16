@@ -44,9 +44,50 @@ internal static class ReadabilityChecks
             && problem.Spans.Any(span => span.Text == "i" && span.Style.HasFlag(ReadingStyle.Subscript))
             && problem.Spans.Any(span => span.Text == "4" && span.Style.HasFlag(ReadingStyle.Superscript)),
             "Reading spans preserve mathematical inequality, italics and baseline changes");
+        var xor = ReadableTranslation.Render(@"xor 为 $c_1 \oplus c_2 \oplus \dots \oplus c_n$，其中 $\oplus$ 表示按位 XOR。", includeSpans: true);
+        check(!xor.HasUnrenderedMath && string.Concat(xor.Spans.Select(span => span.Text)) == "xor 为 c1 ⊕ c2 ⊕ … ⊕ cn，其中 ⊕ 表示按位 XOR。"
+            && xor.Spans.Any(span => span.Text == "n" && span.Style.HasFlag(ReadingStyle.Subscript)),
+            "Inline XOR expressions and standalone XOR symbols render together with subscripts");
+        var bitwise = ReadableTranslation.Render(@"\(\bigoplus_{i=1}^{n} (a_i \wedge b_i \vee c_i)\)");
+        check(!bitwise.HasUnrenderedMath && bitwise.Text == "⨁i=1n (ai ∧ bi ∨ ci)",
+            "Indexed XOR and the wedge and vee forms of AND and OR render as mathematical symbols");
         var escapedMath = ReadableTranslation.Render(@"\\(1 \\le t \\le 100\\)", includeSpans: true);
         check(escapedMath.Text == "1 ≤ t ≤ 100" && escapedMath.Spans.All(span => !span.Text.Contains('\\')),
             "Markdown-escaped LaTeX delimiters produce the same reading view");
+        var tex = ReadableTranslation.ParseForTypesetting("""
+            **异或 $a \oplus b$** 与 \(x^{2}\)
+            矩阵：\[
+            \begin{pmatrix}1&2\\3&4\end{pmatrix}
+            \]
+            \begin{align*}
+            f(n)&=\sum_{i=1}^n i\\
+                &=\frac{n(n+1)}{2}
+            \end{align*}
+            """);
+        var formulas = tex.Where(span => span.Style.HasFlag(ReadingStyle.Math)).ToArray();
+        check(formulas.Length == 4 && formulas[0].Text == @"a \oplus b" && formulas[0].Style.HasFlag(ReadingStyle.Bold)
+            && formulas[1].Text == "x^{2}" && formulas[2].Text.Trim() == @"\begin{pmatrix}1&2\\3&4\end{pmatrix}"
+            && formulas[3].Text.StartsWith(@"\begin{align*}") && formulas[3].Text.EndsWith(@"\end{align*}")
+            && formulas.Skip(2).All(span => span.Style.HasFlag(ReadingStyle.DisplayMath)),
+            "The math typesetter receives intact inline TeX, matrix rows and multiline environments");
+        var examples = ReadableTranslation.ParseForTypesetting("""
+            ~~~cpp
+            auto s = "$n$";
+            ~~~
+            `$y$` $5 and $10. \\(\\sqrt{x}\\) $$$\binom{n}{k}$$$
+            $\unknown{x}$ $z$
+            """);
+        check(examples.Where(span => span.Style.HasFlag(ReadingStyle.Math)).Select(span => span.Text)
+            .SequenceEqual(new[] { @"\sqrt{x}", @"\binom{n}{k}", @"\unknown{x}", "z" }),
+            "Code, currency, escaped delimiters and unknown commands do not swallow later formulas");
+        var mixed = ReadableTranslation.ParseForTypesetting("""
+            \(\alpha\) 与 $ x + y $，然后是 \[
+            \begin{cases}1 & x>0 \\ 0 & x\le 0\end{cases}
+            \]
+            """);
+        check(mixed.Count(span => span.Style.HasFlag(ReadingStyle.Math)) == 3
+            && mixed.Any(span => span.Style.HasFlag(ReadingStyle.DisplayMath) && span.Text.Contains(@"\begin{cases}")),
+            "Padded dollars and inline math can precede a multiline cases display");
         var untrusted = ReadableTranslation.Render(@"{\rtf1\object data} 😀");
         check(untrusted.Rtf.Contains(@"\{\\rtf1\\object data\}") && untrusted.Text.Contains("😀"),
             "Source RTF commands are escaped and Unicode surrogate pairs are retained");

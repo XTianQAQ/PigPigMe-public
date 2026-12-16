@@ -4,7 +4,7 @@ using Avalonia.Controls;
 
 namespace PigPigMe.Desktop;
 
-internal static class MacWindow
+internal static partial class MacWindow
 {
     private const string ObjC = "/usr/lib/libobjc.A.dylib";
 

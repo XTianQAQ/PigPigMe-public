@@ -7,7 +7,7 @@ namespace PigPigMe.Core;
 public enum ReadingStyle
 {
     None = 0, Bold = 1, Italic = 2, Code = 4, Math = 8, Quote = 16,
-    Superscript = 32, Subscript = 64, LineBreak = 128, ParagraphBreak = 256
+    Superscript = 32, Subscript = 64, LineBreak = 128, ParagraphBreak = 256, DisplayMath = 512
 }
 
 public readonly record struct ReadingSpan(string Text, ReadingStyle Style, int HeadingLevel = 0);
@@ -19,7 +19,14 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
     // Native RichEdit formatting: no browser, network assets or document editor are needed.
     public static ReadableTranslation Render(string markdown) => Render(markdown, includeSpans: false);
 
-    public static ReadableTranslation Render(string markdown, bool includeSpans)
+    public static ReadableTranslation Render(string markdown, bool includeSpans) =>
+        Render(markdown, includeSpans, preserveTex: false);
+
+    // Leave each complete expression intact for a full math typesetter, including its row separators.
+    public static IReadOnlyList<ReadingSpan> ParseForTypesetting(string markdown) =>
+        Render(markdown, includeSpans: true, preserveTex: true).Spans;
+
+    private static ReadableTranslation Render(string markdown, bool includeSpans, bool preserveTex)
     {
         var writer = new Writer(includeSpans);
         var lines = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
@@ -41,7 +48,8 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
                 writer.Group($@"\pard\li180\sa60\f1\fs{ReadingAppearance.CodeHalfPoints}\cf1\highlight3 ", () => writer.Write(line.StartsWith('\t') ? line[1..] : line[4..]), ReadingStyle.Code);
                 writer.Paragraph(); continue;
             }
-            if (trim.StartsWith(@"\[", StringComparison.Ordinal) || trim.StartsWith("$$", StringComparison.Ordinal))
+            if (preserveTex) line = JoinMathLines(lines, ref i);
+            else if (trim.StartsWith(@"\[", StringComparison.Ordinal) || trim.StartsWith("$$", StringComparison.Ordinal))
             {
                 var end = trim.StartsWith("$$", StringComparison.Ordinal) ? "$$" : @"\]";
                 while (line.IndexOf(end, line.IndexOf(trim, StringComparison.Ordinal) + 2, StringComparison.Ordinal) < 0 && i + 1 < lines.Length)
@@ -67,14 +75,57 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
             writer.Group(style, () =>
             {
                 if (bullet.Success) writer.Write("•  ");
-                Inline(content, writer, ref fallback, 0);
+                Inline(content, writer, ref fallback, 0, preserveTex);
             }, quote ? ReadingStyle.Quote : ReadingStyle.None, headingLevel);
             writer.Paragraph();
         }
         return new(writer.Document(), writer.Text.ToString().TrimEnd('\n'), fallback) { Spans = writer.GetSpans() };
     }
 
-    private static void Inline(string text, Writer writer, ref bool fallback, int depth)
+    private static readonly Regex BlockStart = new(
+        @"\${2,3}|\\{1,2}[\[(]|\\begin\{([a-zA-Z]+\*?)\}", RegexOptions.CultureInvariant);
+
+    private static string JoinMathLines(string[] lines, ref int index)
+    {
+        // Only consume following lines when a matching delimiter exists before the next code fence.
+        var line = lines[index];
+        for (int start = 0; start < line.Length;)
+        {
+            var block = BlockStart.Match(line, start);
+            if (!block.Success) break;
+            var tick = line.IndexOf('`', start);
+            if (tick >= 0 && tick < block.Index)
+            {
+                var endCode = line.IndexOf('`', tick + 1);
+                if (endCode < 0) break;
+                start = endCode + 1;
+                continue;
+            }
+            var close = block.Value switch
+            {
+                "$$" or "$$$" => block.Value,
+                @"\[" => @"\]",
+                @"\\[" => @"\\]",
+                @"\(" => @"\)",
+                @"\\(" => @"\\)",
+                _ => @"\end{" + block.Groups[1].Value + "}"
+            };
+            var end = FindClosing(line, close, block.Index + block.Length);
+            if (end >= 0) { start = end + close.Length; continue; }
+            for (var j = index + 1; j < lines.Length; j++)
+            {
+                if (Regex.IsMatch(lines[j], @"^ {0,3}(`{3,}|~{3,})")) break;
+                if (FindClosing(lines[j], close, 0) < 0) continue;
+                line = string.Join("\n", lines, index, j - index + 1);
+                index = j;
+                break;
+            }
+            break;
+        }
+        return line;
+    }
+
+    private static void Inline(string text, Writer writer, ref bool fallback, int depth, bool preserveTex)
     {
         if (depth > 16) { writer.Write(text); return; }
         for (var i = 0; i < text.Length;)
@@ -91,8 +142,15 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
                 writer.Write(marker); i += count; continue;
             }
             string? close = null; var opening = 0; var display = false;
+            var environment = preserveTex && text.AsSpan(i).StartsWith(@"\begin{");
             var escapedMath = text.AsSpan(i).StartsWith(@"\\(") || text.AsSpan(i).StartsWith(@"\\[");
-            if (escapedMath)
+            if (environment && BlockStart.Match(text, i) is { Success: true } match && match.Index == i)
+            {
+                close = @"\end{" + match.Groups[1].Value + "}";
+                opening = match.Length;
+                display = true;
+            }
+            else if (escapedMath)
             {
                 display = text[i + 2] == '[';
                 close = display ? @"\\]" : @"\\)";
@@ -100,16 +158,26 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
             }
             else if (text.AsSpan(i).StartsWith(@"\(")) { close = @"\)"; opening = 2; }
             else if (text.AsSpan(i).StartsWith(@"\[")) { close = @"\]"; opening = 2; display = true; }
+            else if (preserveTex && text.AsSpan(i).StartsWith("$$$")) { close = "$$$"; opening = 3; display = true; }
             else if (text[i] == '$') { display = i + 1 < text.Length && text[i + 1] == '$'; close = display ? "$$" : "$"; opening = close.Length; }
             if (close != null)
             {
                 var end = FindClosing(text, close, i + opening);
-                if (opening == 1 && (i + 1 >= text.Length || char.IsWhiteSpace(text[i + 1]) ||
+                var padded = preserveTex && opening == 1 && end > i + 2 &&
+                    char.IsWhiteSpace(text[i + 1]) && char.IsWhiteSpace(text[end - 1]);
+                if (opening == 1 && !padded && (i + 1 >= text.Length || char.IsWhiteSpace(text[i + 1]) ||
                     (end >= 0 && (char.IsWhiteSpace(text[end - 1]) || end + 1 < text.Length && char.IsDigit(text[end + 1]))))) end = -1;
                 if (end > i + opening)
                 {
                     var formula = text.Substring(i + opening, end - i - opening);
                     if (escapedMath) formula = formula.Replace(@"\\", @"\", StringComparison.Ordinal);
+                    if (preserveTex)
+                    {
+                        if (environment) formula = text[i..(end + close.Length)];
+                        writer.Write(formula, style: display ? ReadingStyle.Math | ReadingStyle.DisplayMath : ReadingStyle.Math);
+                        i = end + close.Length;
+                        continue;
+                    }
                     var math = writer.CreateBuffer(); var parser = new MathParser(formula, math); parser.Parse();
                     if (parser.Supported)
                     {
@@ -128,7 +196,7 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
                 var end = text.IndexOf(marker, i + marker.Length, StringComparison.Ordinal);
                 if (end > i + marker.Length)
                 {
-                    var inner = writer.CreateBuffer(); Inline(text[(i + marker.Length)..end], inner, ref fallback, depth + 1);
+                    var inner = writer.CreateBuffer(); Inline(text[(i + marker.Length)..end], inner, ref fallback, depth + 1, preserveTex);
                     writer.Group(strong ? @"\b " : @"\i ", () => writer.Append(inner), strong ? ReadingStyle.Bold : ReadingStyle.Italic); i = end + marker.Length; continue;
                 }
             }
@@ -163,6 +231,7 @@ public sealed record ReadableTranslation(string Rtf, string Text, bool HasUnrend
             ["in"] = "∈", ["notin"] = "∉", ["subset"] = "⊂", ["subseteq"] = "⊆", ["supset"] = "⊃", ["supseteq"] = "⊇",
             ["cup"] = "∪", ["cap"] = "∩", ["setminus"] = "∖", ["emptyset"] = "∅", ["varnothing"] = "∅",
             ["forall"] = "∀", ["exists"] = "∃", ["neg"] = "¬", ["land"] = "∧", ["lor"] = "∨",
+            ["oplus"] = "⊕", ["bigoplus"] = "⨁", ["wedge"] = "∧", ["vee"] = "∨",
             ["to"] = "→", ["rightarrow"] = "→", ["leftarrow"] = "←", ["leftrightarrow"] = "↔",
             ["Rightarrow"] = "⇒", ["Leftarrow"] = "⇐", ["Leftrightarrow"] = "⇔", ["implies"] = "⇒", ["iff"] = "⇔", ["mapsto"] = "↦",
             ["ldots"] = "…", ["dots"] = "…", ["cdots"] = "⋯", ["vdots"] = "⋮", ["ddots"] = "⋱",

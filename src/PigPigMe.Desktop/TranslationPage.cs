@@ -18,6 +18,8 @@ internal sealed partial class WorkspaceWindow
     private Border readingPanel = null!;
     private Button toggleTranslationSource = null!;
     private bool showingTranslationSource;
+    private Control inputField = null!;
+    private Button toggleInput = null!;
     private static readonly string[] TargetLanguages = [TranslationOptions.DefaultTargetLanguage, "法语", "俄语", "英语"];
     private readonly Button targetLanguage = new();
     private string? selectedTargetLanguage;
@@ -34,7 +36,7 @@ internal sealed partial class WorkspaceWindow
         };
         readingPanel = new Border
         {
-            Child = reading, Padding = new Thickness(18, 14), CornerRadius = new CornerRadius(6),
+            Child = OperatingSystem.IsMacOS() ? null : reading, Padding = new Thickness(18, 14), CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromUInt32(0xFF000000u | ReadingAppearance.Border)),
             IsVisible = false
         };
@@ -57,8 +59,24 @@ internal sealed partial class WorkspaceWindow
             languages.Items.Add(item);
         }
         targetLanguage.Flyout = languages;
-        return WorkspacePage(Column(Row(translate, targetLanguage),
-            Field("原文（自动识别语言）", sourceText), resultHeader, resultText, readingPanel));
+        inputField = Field("原文（自动识别语言）", sourceText);
+        if (!OperatingSystem.IsMacOS())
+            return WorkspacePage(Column(Row(translate, targetLanguage), inputField, resultHeader, resultText, readingPanel));
+
+        // Keep the native reading pane out of the parent ScrollViewer so it cannot cover the toolbar.
+        toggleInput = ActionButton("收起输入", () => ShowInput(!inputField.IsVisible));
+        sourceText.MaxHeight = sourceText.MinHeight;
+        resultText.MinHeight = 0;
+        var controls = Column(Row(translate, targetLanguage, toggleInput), inputField, resultHeader);
+        controls.Margin = new Thickness(0, 0, 0, 12);
+        DockPanel.SetDock(controls, Dock.Top);
+        return new DockPanel { Children = { controls, new Grid { Children = { resultText, readingPanel } } } };
+    }
+
+    private void ShowInput(bool visible)
+    {
+        inputField.IsVisible = visible;
+        toggleInput.Content = visible ? "收起输入" : "展开输入";
     }
 
     private string CurrentTargetLanguage { get; set; } = TranslationOptions.DefaultTargetLanguage;
@@ -87,6 +105,7 @@ internal sealed partial class WorkspaceWindow
         translate.Content = "停止";
         resultText.Text = "";
         reading.Inlines?.Clear();
+        if (OperatingSystem.IsMacOS()) readingPanel.Child = null;
         toggleTranslationSource.IsVisible = false;
         SetTranslationSourceVisible(true);
         status.Text = "正在翻译…";
@@ -109,10 +128,23 @@ internal sealed partial class WorkspaceWindow
     private void ShowReadingTranslation()
     {
         if (string.IsNullOrWhiteSpace(resultText.Text)) return;
-        reading.ShowDocument(ReadableTranslation.Render(resultText.Text, includeSpans: true));
+        if (OperatingSystem.IsMacOS())
+        {
+            var spans = ReadableTranslation.ParseForTypesetting(resultText.Text);
+            if (spans.Any(span => span.Style.HasFlag(ReadingStyle.Math)))
+                readingPanel.Child = new MacMathView(TranslationMathDocument.Build(spans));
+            else
+            {
+                var plain = new TranslationReadingView();
+                plain.ShowSpans(spans);
+                readingPanel.Child = new ScrollViewer { Content = plain };
+            }
+            ShowInput(false);
+        }
+        else reading.ShowSpans(ReadableTranslation.Render(resultText.Text, includeSpans: true).Spans);
         toggleTranslationSource.IsVisible = true;
         SetTranslationSourceVisible(false);
-        Dispatcher.UIThread.Post(ScrollToTranslationResult, DispatcherPriority.Loaded);
+        if (!OperatingSystem.IsMacOS()) Dispatcher.UIThread.Post(ScrollToTranslationResult, DispatcherPriority.Loaded);
     }
 
     private void ScrollToTranslationResult()

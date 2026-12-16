@@ -20,13 +20,13 @@ internal sealed class TranslationReadingView : SelectableTextBlock
         Focusable = true;
     }
 
-    public void ShowDocument(ReadableTranslation document)
+    public void ShowSpans(IReadOnlyList<ReadingSpan> spans)
     {
         ClearSelection();
         var inlines = Inlines!;
         inlines.Clear();
 
-        foreach (var span in document.Spans)
+        foreach (var span in spans)
         {
             if (span.Style is ReadingStyle.ParagraphBreak or ReadingStyle.LineBreak)
                 inlines.Add(new LineBreak());
