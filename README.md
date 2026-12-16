@@ -9,14 +9,16 @@ PigPigMe 是一个 Windows / macOS 桌面宠物，提供互动、待办、算法
 | 系统 | 下载文件 | 安装方式 |
 |---|---|---|
 | Windows 10 / 11，64 位 | [`PigPigMe-win-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/windows-v1.0.1/PigPigMe-win-x64.zip) | 解压整个目录，打开 `PigPigMe/PigPigMe.exe` |
-| macOS 14+，Apple Silicon（M 系列） | [`PigPigMe-osx-arm64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v0.2.0-preview.3/PigPigMe-osx-arm64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
-| macOS 14+，Intel | [`PigPigMe-osx-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v0.2.0-preview.3/PigPigMe-osx-x64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
+| macOS 14+，Apple Silicon（M 系列） | [`PigPigMe-osx-arm64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v1.0.1/PigPigMe-osx-arm64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
+| macOS 14+，Intel | [`PigPigMe-osx-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v1.0.1/PigPigMe-osx-x64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
 
 Windows v1.0.1 是免安装 ZIP，未使用代码签名。可用 PowerShell 执行 `Get-FileHash .\PigPigMe-win-x64.zip -Algorithm SHA256`，与 [SHA256SUMS.txt](https://github.com/XTianQAQ/PigPigMe-public/releases/download/windows-v1.0.1/SHA256SUMS.txt) 比对。首次使用请完整解压。以后可在「设置与工具 → 更新」检查新版。
 
 分发包自带 .NET 10 LTS 运行时，普通用户无需安装 .NET SDK。Windows 请将整个应用目录放在当前用户可写的位置，保留 DLL、`assets` 和 `selection-worker`，不要只移动 EXE。QOJ 内嵌登录需要 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)；若系统尚未安装，按微软安装提示完成后重新打开软件。
 
-当前 Mac 预览版使用 ad-hoc 签名，尚未通过 Apple Developer ID 签名和公证。若系统拦截，确认下载来源后，在“系统设置 → 隐私与安全性”中允许本次打开，无需关闭 Gatekeeper。首次访问钥匙串时可能需要系统授权。Mac 功能差异见 [macOS 说明](docs/macos.md)。
+[macOS v1.0.1 更新说明](https://github.com/XTianQAQ/PigPigMe-public/releases/tag/v1.0.1) · [Mac 安装包 SHA-256 校验清单](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v1.0.1/SHA256SUMS.txt)
+
+Mac 版使用 ad-hoc 签名，尚未通过 Apple Developer ID 签名和公证。若系统拦截，确认下载来源后，在“系统设置 → 隐私与安全性”中允许本次打开，无需关闭 Gatekeeper。首次访问钥匙串时可能需要系统授权。Mac 功能差异见 [macOS 说明](docs/macos.md)。
 
 发布附件中的 `SHA256SUMS.txt` 可用于比对下载文件的 SHA-256；它用于完整性核对，不代替发布者代码签名。
 
@@ -34,7 +36,7 @@ Windows v1.0.1 是免安装 ZIP，未使用代码签名。可用 PowerShell 执�
 - **桌宠互动**：启动时待在原地，支持点击、快速十连点和拖动反应；可配置自己的互动素材。
 - **待办清单**：P0～P4 优先级、截止日期和时间、进度备注、普通/长期/每日/每周/每月规则、编辑删除与撤销。macOS 工具栏采用统一的深色圆角样式，可按优先级或截止时间排序。
 - **比赛与补题**：近期赛程、VP 与补题计划、备注、平台账号同步、提交记录、总 AC 和北京时间今日 AC。不同平台可提供的数据范围不同，见 [训练清单说明](docs/training.md)。
-- **翻译**：文字翻译、流式输出、停止、复制、阅读排版、HTTPS 兼容服务及模型设置。macOS 可在原文框上方选择简体中文、法语、俄语或英语。macOS 默认按 ⌘Z 直接框选，选完自动提交截图翻译。Windows 支持截图翻译和全局划词/截图快捷键。
+- **翻译**：文字翻译、流式输出、停止、复制、阅读排版、HTTPS 兼容服务及模型设置。macOS 可在原文框上方选择简体中文、法语、俄语或英语。macOS 默认按 ⌘Z 直接框选，选完自动提交截图翻译。Mac 版内置 KaTeX 和数学字体，可离线排版译文中的矩阵、分段函数和多行公式。Windows 支持截图翻译和全局划词/截图快捷键。
 
 Windows 操作详见 [使用说明](使用说明.txt)，Mac 操作及当前差异详见 [macOS 说明](docs/macos.md)。自动识别测评网站的结果反应尚未接入。
 
