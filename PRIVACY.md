@@ -23,7 +23,7 @@ Windows API 密钥的 DPAPI 加密与当前 Windows 账户关联；Mac 使用系
 | 训练同步 | 向 OJ 平台及所用公开数据源请求赛程、题目与所绑定账号的提交或过题信息 |
 | QOJ 登录授权 | 在 QOJ 官方网页完成登录；后续请求复用该平台的本机网站会话 |
 | Windows 检查更新 | 启动后、运行期间及手动检查时读取 GitHub 公开发布列表。确认下载后获取校验文件和 Windows ZIP，不发送本机账号或训练数据。 |
-| macOS 检查更新 | 读取 GitHub 上 PigPigMe 的公开 Release，点击下载后获取对应安装包 |
+| macOS 检查更新 | 读取 GitHub 上 PigPigMe 的公开 Release，点击「更新并重启」后获取对应安装包 |
 | 打开外部链接 | 默认浏览器打开对应平台、API 或项目页面 |
 
 AtCoder 提交信息可能来自 AtCoder Problems 的公开 API；牛客同步可能使用其竞赛站与 Tracker 接口。第三方服务按其自身的条款处理请求和数据。自定义 API 地址意味着该服务会收到发给它的密钥和翻译内容，请自行选择信任的服务。

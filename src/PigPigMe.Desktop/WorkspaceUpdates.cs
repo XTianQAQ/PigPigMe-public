@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -128,7 +129,7 @@ internal sealed partial class WorkspaceWindow
         var details = Text("");
         var progress = new ProgressBar { Minimum = 0, Maximum = 1, IsVisible = false };
         var close = new Button { Content = "关闭", IsCancel = true };
-        var download = new Button { Content = "下载更新", Classes = { "primary" }, IsEnabled = false };
+        var download = new Button { Content = "更新并重启", Classes = { "primary" }, IsEnabled = false };
         var release = availableRelease;
         var github = ActionButton("查看 GitHub", () =>
             OpenUrl(release?.Notes.ReleaseUrl ?? "https://github.com/XTianQAQ/PigPigMe-public/releases"));
@@ -138,6 +139,7 @@ internal sealed partial class WorkspaceWindow
         dialog.Closed += (_, _) => dialogLifetime.Cancel();
         close.Click += (_, _) => dialog.Close();
         string? savedPackage = null;
+        var preparing = false;
 
         void DisplayRelease()
         {
@@ -171,6 +173,7 @@ internal sealed partial class WorkspaceWindow
             if (savedPackage != null) { Guard(() => ShowInFinder(savedPackage)); return; }
             if (release is not { } target) return;
             download.IsEnabled = false;
+            preparing = false;
             progress.Value = 0;
             progress.IsVisible = true;
             close.Content = "取消下载";
@@ -182,20 +185,32 @@ internal sealed partial class WorkspaceWindow
                 savedPackage = await Releases.DownloadAsync(target, Path.Combine(UpdateFolder, target.Notes.Tag),
                     new Progress<double>(value =>
                     {
-                        if (!progress.IsVisible) return;
+                        if (preparing || !progress.IsVisible) return;
                         progress.Value = value;
                         message.Text = $"正在下载更新… {value:P0}";
                     }), timeout.Token);
                 if (!dialog.IsVisible) return;
-                message.Text = $"{target.Notes.Tag} 已下载并通过校验。";
-                details.Text = "在 Finder 中解压 ZIP，退出 PigPigMe 后替换原来的 PigPigMe.app，再打开新版。";
-                download.Content = "在 Finder 中显示";
-                ShowInFinder(savedPackage);
+                preparing = true;
+                progress.IsVisible = false;
+                close.Content = "取消";
+                message.Text = "正在解压并检查应用，完成后将自动重启…";
+                if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop ||
+                    desktop.MainWindow is not { } mainWindow)
+                    throw new InvalidDataException("无法自动重启。");
+                await PrepareInstallation(savedPackage, target.Notes.Tag, timeout.Token);
+                dialog.Close();
+                mainWindow.Close();
             }
             catch (Exception e) when (IsUpdateError(e))
             {
-                if (dialog.IsVisible)
-                    message.Text = e is InvalidDataException ? e.Message : "下载未完成，请稍后重试。";
+                if (!dialog.IsVisible) return;
+                if (savedPackage != null)
+                {
+                    message.Text = "无法自动安装，当前版本未更改。";
+                    details.Text = "请检查安装目录写入权限、磁盘空间和更新包，或在 Finder 中手动安装已下载的 ZIP。";
+                    download.Content = "在 Finder 中显示";
+                }
+                else message.Text = e is InvalidDataException ? e.Message : "下载未完成，请稍后重试。";
             }
             finally
             {
@@ -235,6 +250,31 @@ internal sealed partial class WorkspaceWindow
             Title = title, Width = 500, Height = 335, MinWidth = 440, MinHeight = 285,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel
         };
+    }
+
+    private static async Task PrepareInstallation(string package, string tag, CancellationToken cancellation)
+    {
+        var app = Directory.GetParent(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar))?.Parent;
+        if (!OperatingSystem.IsMacOS() || app?.Extension != ".app" || app.FullName.Contains("/AppTranslocation/"))
+            throw new InvalidDataException("请先将应用移到可写目录。");
+
+        using var reader = new StreamReader(typeof(WorkspaceWindow).Assembly.GetManifestResourceStream("install-update.sh")!);
+        var start = new ProcessStartInfo("/bin/sh")
+        {
+            UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
+            WorkingDirectory = "/",
+            ArgumentList = { "-c", reader.ReadToEnd(), "install-update", app.FullName, package,
+                tag[1..].Split('-')[0], Environment.ProcessId.ToString() }
+        };
+        using var installer = Process.Start(start) ?? throw new IOException();
+        // EOF cancels the helper if the dialog closes before we approve the swap.
+        using var input = installer.StandardInput;
+        using var output = installer.StandardOutput;
+        if (await output.ReadLineAsync(cancellation) != "ready")
+            throw new InvalidDataException("更新包未通过安装检查。");
+        cancellation.ThrowIfCancellationRequested();
+        input.WriteLine("install");
+        input.Flush();
     }
 
     private static void ShowInFinder(string file)
