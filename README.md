@@ -9,14 +9,16 @@ PigPigMe 是一个 Windows / macOS 桌面宠物，提供互动、待办、算法
 | 系统 | 下载文件 | 安装方式 |
 |---|---|---|
 | Windows 10 / 11，64 位 | [`PigPigMe-win-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/windows-v1.0.1/PigPigMe-win-x64.zip) | 解压整个目录，打开 `PigPigMe/PigPigMe.exe` |
-| macOS 14+，Apple Silicon（M 系列） | [`PigPigMe-osx-arm64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v1.0.1/PigPigMe-osx-arm64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
-| macOS 14+，Intel | [`PigPigMe-osx-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v1.0.1/PigPigMe-osx-x64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
+| macOS 14+，Apple Silicon（M 系列） | [`PigPigMe-osx-arm64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v1.0.2/PigPigMe-osx-arm64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
+| macOS 14+，Intel | [`PigPigMe-osx-x64.zip`](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v1.0.2/PigPigMe-osx-x64.zip) | 解压后把 `PigPigMe.app` 拖入“应用程序” |
 
 Windows v1.0.1 是免安装 ZIP，未使用代码签名。可用 PowerShell 执行 `Get-FileHash .\PigPigMe-win-x64.zip -Algorithm SHA256`，与 [SHA256SUMS.txt](https://github.com/XTianQAQ/PigPigMe-public/releases/download/windows-v1.0.1/SHA256SUMS.txt) 比对。首次使用请完整解压。以后可在「设置与工具 → 更新」检查新版。
 
 分发包自带 .NET 10 LTS 运行时，普通用户无需安装 .NET SDK。Windows 请将整个应用目录放在当前用户可写的位置，保留 DLL、`assets` 和 `selection-worker`，不要只移动 EXE。QOJ 内嵌登录需要 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)；若系统尚未安装，按微软安装提示完成后重新打开软件。
 
-[macOS v1.0.1 更新说明](https://github.com/XTianQAQ/PigPigMe-public/releases/tag/v1.0.1) · [Mac 安装包 SHA-256 校验清单](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v1.0.1/SHA256SUMS.txt)
+[macOS v1.0.2 更新说明](https://github.com/XTianQAQ/PigPigMe-public/releases/tag/v1.0.2) · [Mac 安装包 SHA-256 校验清单](https://github.com/XTianQAQ/PigPigMe-public/releases/download/v1.0.2/SHA256SUMS.txt)
+
+从 macOS v1.0.1 或更早版本升级时，请退出猪猪，解压并替换原应用。装好 v1.0.2 后，下次可在主窗口右上角检查更新，点击「更新并重启」即可自动安装。
 
 Mac 版使用 ad-hoc 签名，尚未通过 Apple Developer ID 签名和公证。若系统拦截，确认下载来源后，在“系统设置 → 隐私与安全性”中允许本次打开，无需关闭 Gatekeeper。首次访问钥匙串时可能需要系统授权。Mac 功能差异见 [macOS 说明](docs/macos.md)。
 
