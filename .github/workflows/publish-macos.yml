@@ -1,0 +1,167 @@
+name: Publish macOS
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '正式版本号，例如 1.0.3。填写当前版本可修复 README'
+        required: true
+        type: string
+      summary:
+        description: '更新摘要（可选，优先使用仓库中的版本说明）'
+        type: string
+  # Exercise validation against the current release without publishing.
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-macos.yml
+      - tools/macos_release.py
+      - tests/release_macos_test.py
+
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - name: Require the main branch
+        run: test "$GITHUB_REF" = refs/heads/main
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Plan version and validate README links
+        id: plan
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            VERSION=$(git tag --sort=-version:refname | grep -Ex 'v[0-9]+[.][0-9]+[.][0-9]+' | head -1)
+          fi
+          python tools/macos_release.py plan "$VERSION"
+      - run: python -m unittest discover -s tests -p 'release*test.py' -v
+      - run: python tools/release-safety.py --root . --tracked --history
+      - name: Check current public assets without pushing
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.plan.outputs.tag }}
+        run: python tools/macos_release.py verify "$RELEASE_TAG"
+
+  package:
+    needs: audit
+    if: github.event_name == 'workflow_dispatch' && needs.audit.outputs.build == 'true'
+    env:
+      RELEASE_TAG: ${{ needs.audit.outputs.tag }}
+      VERSION: ${{ needs.audit.outputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: osx-arm64
+            runner: macos-15
+          - runtime: osx-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test core and desktop code
+        shell: pwsh
+        run: |
+          dotnet run --project tests/PigPigMe.Checks -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Core checks failed' }
+          ./check-desktop.ps1
+      - name: Test installer and rollback
+        run: sh tests/macos-update.sh
+      - name: Build and audit archive
+        shell: pwsh
+        run: ./build-macos.ps1 -Runtime '${{ matrix.runtime }}' -Version $env:VERSION -ReleaseTag $env:RELEASE_TAG -OutputDirectory dist/macos-release
+      - name: Start packaged app with isolated data
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          app=dist/macos-release/PigPigMe.app
+          codesign --verify --deep --strict "$app"
+          test -s "$app/Contents/Resources/Noto-Emoji-LICENSE.txt"
+          for page in 0 1 2 3; do
+            "$app/Contents/MacOS/PigPigMe.Desktop" --smoke-test --data-directory "$RUNNER_TEMP/PigPigMe-smoke" --preview-page "$page" --render-preview "$RUNNER_TEMP/mac-preview-$page.png"
+            test -s "$RUNNER_TEMP/mac-preview-$page.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.runtime }}
+          path: dist/macos-release/PigPigMe-${{ matrix.runtime }}.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [audit, package]
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && needs.audit.result == 'success' &&
+      (needs.package.result == 'success' ||
+      (needs.audit.outputs.build == 'false' && needs.package.result == 'skipped'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ needs.audit.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        if: needs.package.result == 'success'
+        with:
+          pattern: macos-osx-*
+          path: verified-artifacts
+          merge-multiple: true
+      - name: Audit and publish the two Mac packages
+        if: needs.package.result == 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAC_SUMMARY: ${{ inputs.summary }}
+        run: |
+          arm=PigPigMe-osx-arm64.zip
+          intel=PigPigMe-osx-x64.zip
+          python tools/release-safety.py --root . --archive "verified-artifacts/$arm" --archive "verified-artifacts/$intel"
+          (cd verified-artifacts; sha256sum "$arm" "$intel" > SHA256SUMS.txt)
+          python tools/macos_release.py notes "$RELEASE_TAG" > "$RUNNER_TEMP/notes.md"
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --latest \
+            --title "PigPigMe macOS $RELEASE_TAG" --notes-file "$RUNNER_TEMP/notes.md" \
+            "verified-artifacts/$arm" "verified-artifacts/$intel" verified-artifacts/SHA256SUMS.txt
+      - name: Verify published hashes and update only the Mac links on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin main --tags
+          git switch --detach FETCH_HEAD
+          python tools/macos_release.py verify "$RELEASE_TAG"
+          if git diff --quiet -- README.md; then exit 0; fi
+          git diff --check -- README.md
+          git diff -- README.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "更新 Mac 下载链接至 $RELEASE_TAG" -- README.md
+          git push origin HEAD:main

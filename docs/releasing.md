@@ -26,6 +26,22 @@ Mac / Linux 上可将 `py -3` 替换为 `python3`。
 
 `.gitignore` 只防止新的误加入，不能删除已经跟踪或上传的文件。不要为了绕过检查而添加覆盖整个目录或所有历史的宽泛白名单。
 
+## 发布 Mac 正式版
+
+1. 将要发布的源码合到 `main`，打开 [Actions → Publish macOS](https://github.com/XTianQAQ/PigPigMe-public/actions/workflows/publish-macos.yml)，点击 **Run workflow**，选择 `main`。
+2. 在 `version` 中填写新版本号，如 `1.0.3` 或 `v1.0.3`。可选填 `summary`，供客户端显示更新摘要。如果已提交 `docs/releases/macos-v1.0.3.md`，优先使用这份说明，其中要有「## 更新内容」小节。两者都没有时，工作流会附上版本对比链接。
+3. 点击 **Run workflow**，等待审查、两种架构的构建和发布完成。也可在登录 GitHub CLI 后执行下面的命令，版本号请替换成实际目标版本。
+
+```sh
+gh workflow run publish-macos.yml --ref main -f version=1.0.3
+```
+
+工作流以触发时的提交为准，在 Apple Silicon 和 Intel 上分别测试、打包、签名并验证启动。发布附件只有两个 Mac ZIP 和 `SHA256SUMS.txt`。工作流会创建标签，勿提前推送 `v*` 标签，以免触发原有的跨平台发布流程。
+
+发布后，工作流检查公开附件、下载地址和 SHA-256，再基于最新的 `main` 提交 README 的 Mac 下载链接、更新说明和校验清单链接。Windows 下载地址和历史升级提示保持原样。只在内容变化时提交，不强推。
+
+若 Release 已公开但 README 更新失败，排查报错后在 `main` 上用相同版本号重新运行。当前正式版只复核附件并修复链接，更低的版本会被拒绝。若标签存在却没有完整公开的 Release，请先检查该标签和草稿，工作流不会覆盖它们。修改工作流、脚本或对应测试时，推送到 `main` 只会运行只读检查，不会发布版本。
+
 ## 从干净源码构建
 
 CI 使用新的检出目录和临时输出目录，不读取维护者本机的 `dist`、`.work` 或操作系统用户数据。各用户首次启动后才生成自己的个人数据。
