@@ -2,6 +2,8 @@
 
 目标是完善 PigPigMe，准备发布给大家使用。每次新对话由用户选择一项处理。清单按提出顺序记录，具体交互和规则留到对应对话确认。
 
+- [x] macOS v1.0.3 修复更新窗口被遮挡时主界面无法操作的问题，统一桌宠和训练页右键菜单的配色。可在 Mac 上运行 `dotnet run --project tests/PigPigMe.Desktop.Checks -c Release` 检查页面切换、窗口恢复与菜单配色。[更新说明](releases/macos-v1.0.3.md)
+
 - [x] 固定 [Mac 正式版发布流程](releasing.md#发布-mac-正式版)。输入版本号后自动构建两个架构、发布并校验公开附件，随后更新 README 的 Mac 下载区。同版本重跑可修复链接。
 
 - [x] macOS v1.0.2 一键更新。下载并校验安装包后，自动退出、替换并重新打开应用。已验证安装、取消、异常包拒绝和模拟启动失败恢复。[更新说明](releases/macos-v1.0.2.md)

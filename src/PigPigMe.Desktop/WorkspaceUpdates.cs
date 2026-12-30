@@ -24,7 +24,7 @@ internal sealed partial class WorkspaceWindow
     private Task<ReleaseUpdate?>? updateCheck;
     private Button? updateButton;
     private Border? updateDot;
-    private bool showingInstalledRelease;
+    private Window? updateWindow;
     private Task? updateDialogClosed;
     private static string UpdateFolder => Path.Combine(Program.DataFolder, "updates");
     private static string UpdateHistoryPath => Path.Combine(UpdateFolder, "history.json");
@@ -38,7 +38,7 @@ internal sealed partial class WorkspaceWindow
 
     private Button BuildUpdateButton()
     {
-        var button = PracticeIcon(AsyncButton("检查更新", ShowUpdateDialog), DownloadIcon);
+        var button = PracticeIcon(ActionButton("检查更新", () => _ = GuardAsync(ShowUpdateDialog)), DownloadIcon);
         button.Classes.Add("workspace-action");
         button.VerticalAlignment = VerticalAlignment.Center;
         updateDot = new Border
@@ -124,7 +124,11 @@ internal sealed partial class WorkspaceWindow
 
     private async Task ShowUpdateDialog()
     {
-        if (showingInstalledRelease) return;
+        if (updateWindow != null)
+        {
+            MacWindow.Restore(updateWindow);
+            return;
+        }
         var message = Text("正在检查更新…", true);
         var details = Text("");
         var progress = new ProgressBar { Minimum = 0, Maximum = 1, IsVisible = false };
@@ -220,10 +224,7 @@ internal sealed partial class WorkspaceWindow
             }
         };
 
-        var shown = dialog.ShowDialog(this);
-        updateDialogClosed = shown;
-        try { await shown; }
-        finally { updateDialogClosed = null; }
+        await ShowUpdateWindow(dialog);
     }
 
     private async Task ShowInstalledUpdate(UpdateNotes notes)
@@ -232,9 +233,24 @@ internal sealed partial class WorkspaceWindow
         var dialog = UpdateDialog("更新完成", Column(Text($"已更新至 {notes.Tag}", true), Text(notes.Summary)),
             Row(ActionButton("完整发布说明", () => OpenUrl(notes.ReleaseUrl)), close));
         close.Click += (_, _) => dialog.Close();
-        showingInstalledRelease = true;
-        try { await dialog.ShowDialog(this); }
-        finally { showingInstalledRelease = false; }
+        await ShowUpdateWindow(dialog);
+    }
+
+    // Keep the workspace interactive even when macOS puts the update window on another Space.
+    private Task ShowUpdateWindow(Window dialog)
+    {
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        dialog.Closed += (_, _) =>
+        {
+            updateWindow = null;
+            updateDialogClosed = null;
+            closed.TrySetResult();
+        };
+        MacWindow.ConfigureSpaces(dialog, allSpaces: false);
+        dialog.Show(this);
+        updateWindow = dialog;
+        updateDialogClosed = closed.Task;
+        return closed.Task;
     }
 
     private static Window UpdateDialog(string title, Control content, StackPanel actions)

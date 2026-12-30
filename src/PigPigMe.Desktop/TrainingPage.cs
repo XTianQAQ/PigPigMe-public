@@ -75,6 +75,7 @@ internal sealed partial class WorkspaceWindow
             qojLogin,
             TrainingMenuItem("同步详情", () => _ = GuardAsync(ShowTrainingSyncDetails))
         }};
+        MacWindow.StyleMenu(this, syncTraining.ContextMenu, allSpaces: false);
         const string syncHelp = "右键打开 QOJ 登录授权和同步详情";
         ToolTip.SetTip(syncTraining, syncHelp);
         AutomationProperties.SetHelpText(syncTraining, syncHelp);
@@ -581,6 +582,7 @@ internal sealed partial class WorkspaceWindow
     private ContextMenu RowMenu(params (string Label, Action Action)[] actions)
     {
         var menu = new ContextMenu();
+        MacWindow.StyleMenu(this, menu, allSpaces: false);
         foreach (var (label, action) in actions)
             menu.Items.Add(TrainingMenuItem(label, action));
         return menu;
